@@ -213,7 +213,7 @@ The contact address in `CROSSREF_MAILTO` and the Metadata Plus token are sent on
 ## Development
 
 ```bash
-npm test             # offline: unit tests, and end-to-end tests with Crossref and doi.org replaced by canned replies
+npm test             # offline: unit tests, and end-to-end tests with Crossref, doi.org and OpenCitations replaced by canned replies
 npm run build        # type-checks the views against the server's output types, then builds everything
 npm run test:live    # eleven checks against the real Crossref, doi.org and OpenCitations; needs the network
 npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
@@ -228,6 +228,18 @@ The preview pages check layout and colour only. Links, the clipboard, downloads 
 - `server/tools/` holds the tools; `server/services/` the Crossref client, the record shaping, the work store, the search, citation and registration-agency services, the RIS and BibTeX writers, the reference reader and checker, relations, counts and profiles, and the OpenCitations client; `server/output-types.ts` the structured data each tool returns.
 - `ui/` holds one page per tool and `ui/shared/` the components and styles. Each view is built into a single self-contained HTML file with fonts inlined, because views run in a sandboxed frame with no network.
 - The look is a house style shared with sibling apps. An app sets only `--app-accent` and `--app-accent-soft` at the top of `ui/shared/styles/base.css`; this one uses green.
+
+### Build phases
+
+The app replaces the Python [crossref-mcp-server](https://github.com/SMABoundless/crossref-mcp-server) and was built in three phases in December 2026, each adding tools and views on top of the last.
+
+| Phase | Added | Tools |
+|---|---|---|
+| 1. Port and groundwork | The Python server's ten tools, with the same names and arguments, now with views. Plus the groundwork every later tool uses: pacing by Crossref's stated rate limits, DOI clean-up (doi.org links, trailing punctuation, retired DOIs, DOIs from other agencies), retraction and correction marks on every record, full-text links through LibKey or a link resolver, RIS and BibTeX writers, and doi.org citation formatting | 11 |
+| 2. Checking and exploring ([#1](https://github.com/SMABoundless/crossref-mcp-app/pull/1)) | Checking a reference list field by field, with corrected BibTeX; batch retraction checks; related works, read from both directions; counts by year, type, journal, funder, licence and notice; funder, publisher and journal profiles with metadata coverage | 18 |
+| 3. Citing works ([#2](https://github.com/SMABoundless/crossref-mcp-app/pull/2)) | The works citing a work, from OpenCitations, with citations of a retracted work split around its retraction; every "Cited by" count opens the list | 19 |
+
+Snowballing (following references and citations outward to find more works) was left out: [openalex-mcp-app](https://github.com/SMABoundless/openalex-mcp-app) does it with OpenAlex's fuller citation graph.
 
 ### Quirks of Crossref that the server handles
 
