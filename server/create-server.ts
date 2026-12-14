@@ -5,6 +5,8 @@ import { registerReferenceTools } from "./tools/references.js";
 import { registerRegistryTools } from "./tools/registry.js";
 import { registerCitationTools } from "./tools/citations.js";
 import { registerExportTools } from "./tools/export.js";
+import { registerCheckTools } from "./tools/checks.js";
+import { registerExploreTools } from "./tools/explore.js";
 import { registerAllUiResources } from "./resources/ui-resources.js";
 import { INSTRUCTIONS, registerSkill } from "./resources/skill.js";
 
@@ -16,6 +18,8 @@ export function createServer(): McpServer {
   registerRegistryTools(server);
   registerCitationTools(server);
   registerExportTools(server);
+  registerCheckTools(server);
+  registerExploreTools(server);
   registerAllUiResources(server);
   registerSkill(server);
   return server;

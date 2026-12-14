@@ -23,3 +23,24 @@ export const listFilters = {
   year_to: YearSchema.optional().describe("Published in or before this year"),
   work_type: WorkTypeSchema,
 };
+
+/** What crossref_search (and crossref_count_works) look for: words in fields, and filters. */
+export const searchFields = {
+  query: z.string().trim().max(1000).optional().describe("Words matched anywhere in the record"),
+  title: z.string().trim().max(500).optional().describe("Words matched in the title"),
+  author: z.string().trim().max(300).optional().describe("Words matched in author names"),
+  container_title: z.string().trim().max(300).optional().describe("Words matched in the journal, book or proceedings title"),
+  bibliographic: z.string().trim().max(2000).optional().describe("A whole or partial citation"),
+  affiliation: z.string().trim().max(300).optional().describe("Words matched in author affiliations"),
+  ...listFilters,
+  has_abstract: z.boolean().optional().describe("Only works with an abstract"),
+  has_references: z.boolean().optional().describe("Only works whose reference list was deposited"),
+  has_orcid: z.boolean().optional().describe("Only works with at least one author ORCID iD"),
+  has_licence: z.boolean().optional().describe("Only works with a licence recorded"),
+  funder: z.string().trim().max(100).optional().describe("A Funder Registry ID, e.g. 100000001"),
+  award_number: z.string().trim().max(100).optional().describe("A grant or award number"),
+  issn: z.string().trim().max(20).optional().describe("Only works in the journal with this ISSN"),
+  filter: z.string().trim().max(1000).optional().describe('Other Crossref filters, e.g. "update-type:retraction"'),
+};
+
+export type SearchFields = z.infer<z.ZodObject<typeof searchFields>>;

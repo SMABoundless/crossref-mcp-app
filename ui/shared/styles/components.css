@@ -548,3 +548,62 @@ a.badge:hover { text-decoration: none; filter: brightness(0.97); }
 /* A button that reads as one of the links beside it */
 .link-button.text-link { font-size: 0.75rem; font-weight: 500; line-height: 1rem; }
 .reference-concern { border-color: var(--oa-warning-fg); }
+
+/* ---------- Phase 2: charts ---------- */
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+.chart-axis { stroke: var(--oa-border-strong); stroke-width: 1; }
+.chart-tick { fill: var(--oa-text-secondary); font-size: 10px; }
+.chart-bar { fill: var(--oa-cat-mid); }
+.chart-bar-button { cursor: pointer; }
+.chart-bar-button:hover, .chart-bar-button.is-picked { fill: var(--oa-text); }
+.chart-bar-button:focus-visible { outline: 2px solid var(--oa-accent); outline-offset: 1px; }
+.chart-hint { margin-top: 4px; font-size: 0.75rem; }
+.chart-section > h3 { margin-bottom: 6px; }
+.bar-list { list-style: none; margin: 0; padding: 0; }
+/* A name above its bar, so journal and publisher names show in full */
+.bar-list .hbar-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label value" "track track"; row-gap: 2px; padding: 4px 0; }
+.bar-list .hbar-label { grid-area: label; white-space: normal; overflow-wrap: anywhere; }
+.bar-list .hbar-track { grid-area: track; }
+.bar-list .hbar-value { grid-area: value; }
+.bar-list + .link-button { margin-top: 6px; }
+.chart-grid .chart-container { margin-bottom: 12px; }
+
+/* Metadata coverage, recent and older side by side */
+.coverage-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; line-height: 1.25rem; }
+.coverage-table caption { text-align: left; }
+.coverage-table th, .coverage-table td { padding: 3px 8px 3px 0; text-align: left; vertical-align: middle; }
+.coverage-table thead th { font-weight: 500; color: var(--oa-text-secondary); font-size: 0.75rem; }
+.coverage-table tbody th { font-weight: 400; white-space: nowrap; width: 9em; }
+.coverage-cell { display: grid; grid-template-columns: minmax(0, 1fr) 5ch; align-items: center; gap: 8px; }
+
+/* ---------- Phase 2: reference checks ---------- */
+.check-head { margin: 0 0 4px; gap: 6px; }
+.check-key { font-size: 0.75rem; color: var(--oa-text-strong); }
+.check-errors { border-left: 3px solid var(--oa-warning-fg); }
+.check-missing { border-left: 3px solid var(--oa-danger-fg); }
+.check-match { margin-top: 6px; font-size: 0.8125rem; line-height: 1.25rem; overflow-wrap: anywhere; }
+.check-match-label { font-weight: 500; color: var(--oa-text-strong); }
+.check-match-title { font-weight: 500; }
+.check-match code { font-size: 0.75rem; }
+.check-nearest { color: var(--oa-text-secondary); }
+.problem-list { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.8125rem; line-height: 1.375rem; }
+.problem-list li { overflow-wrap: anywhere; }
+.problem-field {
+  display: inline-block; min-width: 4.5em; margin-right: 4px; padding: 0 6px;
+  border-radius: var(--oa-radius-sm); background: var(--oa-warning-bg); color: var(--oa-warning-fg);
+  font-size: 0.75rem; font-weight: 500; text-align: center;
+}
+.check-notes { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.75rem; line-height: 1.125rem; color: var(--oa-text-secondary); }
+.check-notes li + li { margin-top: 2px; }
+.check-actions { margin: 6px 0 0; gap: 8px; }
+.check-item .file-preview { margin-top: 8px; }
+
+/* ---------- Phase 2: related works ---------- */
+.related-list { list-style: none; margin: 0; padding: 0; }
+.related-plain {
+  padding: 8px 14px; border: 1px solid var(--oa-border); border-radius: var(--oa-radius);
+  background: var(--oa-surface); font-size: 0.8125rem; margin-bottom: 8px; overflow-wrap: anywhere;
+}

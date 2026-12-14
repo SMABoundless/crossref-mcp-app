@@ -9,7 +9,7 @@
 //
 // Every view has a page of its own name; "search-empty" is a search that
 // found nothing, "doi-lookup-retracted" a retracted work and
-// "doi-lookup-elsewhere" a DataCite DOI.
+// "doi-lookup-elsewhere" a DataCite DOI and "get-funder-award" one award.
 //
 // Each page embeds the built view in a frame and plays the host's part of the
 // MCP Apps handshake: it answers the view's hello, then hands it a tool result.
@@ -20,6 +20,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join } from "node:path";
 import { COMMON_STYLES } from "../server/constants.js";
 import type {
+  CheckReferencesOutput, CheckRetractionsOutput, CountValue, CountWorksOutput, CoverageOutput, FunderProfileOutput, JournalProfileOutput, NoticeCounts,
+  PublisherProfileOutput, RelatedWorksOutput,
   DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderSearchOutput, JournalOutput, JournalSearchOutput, ReferenceOutput, ReferencesOutput,
   SearchOutput, UpdateOutput, WorkDetailOutput, WorkOutput,
 } from "../server/output-types.js";
@@ -247,6 +249,154 @@ const exported = (format: "ris" | "bibtex"): ExportOutput => ({
   exported_at: "2026-12-13T15:00:00.000Z",
 });
 
+// ---------- Made-up data for the checks and profiles ----------
+const ENTRY = (key: string, w: WorkOutput): string => [
+  `@article{${key},`, `  title = {${w.title}},`, `  author = {${w.authors.map(a => `${a.family}, ${a.given}`).join(" and ")}},`, `  year = {${w.year}},`,
+  `  journal = {${w.container}},`, `  doi = {${w.doi}},`, "}",
+].join("\n");
+const cited = (over: Partial<CheckReferencesOutput["references"][number]["cited"]>) => ({
+  title: null, authors: [], year: null, journal: null, volume: null, issue: null, pages: null, doi: null, ...over,
+});
+const checked: CheckReferencesOutput = {
+  references: [
+    {
+      index: 1, text: `Example A, Sample B. ${TITLES[0]}. Journal of Preview Data. 2025;12(4):101-118.`, format: "text", key: null,
+      cited: cited({ title: TITLES[0], authors: ["Example", "Sample"], year: 2025, journal: "Journal of Preview Data", volume: "12", issue: "4", pages: "101-118" }),
+      verdict: "found", found_by: "search", problems: [], notes: [], work: works[0], agency: null, bibtex: ENTRY("Example2025Invented", works[0]),
+    },
+    {
+      index: 2, text: `@article{sample2023, title = {${TITLES[1]}}, author = {Example, Ada}, year = {2023}, journal = {Preview Preprints}, doi = {10.1234/preview.1}}`, format: "bibtex", key: "sample2023",
+      cited: cited({ title: TITLES[1], authors: ["Example"], year: 2023, journal: "Preview Preprints", doi: "10.1234/preview.1" }),
+      verdict: "found_with_errors", found_by: "doi",
+      problems: [
+        { field: "year", cited: "2023", crossref: "2024", note: "The year is 2023; Crossref has 2024." },
+        { field: "journal", cited: "Preview Preprints", crossref: "Proceedings of the Made-up Results Conference", note: "The journal is Preview Preprints; Crossref has Proceedings of the Made-up Results Conference." },
+      ],
+      notes: [], work: works[1], agency: null, bibtex: ENTRY("sample2023", works[1]),
+    },
+    {
+      index: 3, text: "Mockup D, Placeholder C. Purple examples in invented gardens: a trial that never happened. J Imag Res. 2019;12:1-9.", format: "text", key: null,
+      cited: cited({ title: "Purple examples in invented gardens: a trial that never happened", authors: ["Mockup", "Placeholder"], year: 2019, journal: "J Imag Res", volume: "12", pages: "1-9" }),
+      verdict: "not_found", found_by: null, problems: [],
+      notes: ["No Crossref record matches it. That does not prove it is invented: some journals, books and reports never register DOIs with Crossref."],
+      work: null, agency: null, bibtex: null,
+    },
+    {
+      index: 4, text: "Example A (2022) A dataset of invented records. Example Data Repository. doi:10.5555/dataset.7", format: "text", key: null,
+      cited: cited({ title: "A dataset of invented records", authors: ["Example"], year: 2022, doi: "10.5555/dataset.7" }),
+      verdict: "unverifiable", found_by: null, problems: [],
+      notes: ["Its DOI is registered with DataCite, not Crossref, so Crossref cannot check it."],
+      work: null, agency: "DataCite", bibtex: null,
+    },
+  ],
+  counts: { found: 1, found_with_errors: 1, not_found: 1, unverifiable: 1 },
+  flagged: { retracted: 1, concern: 0, corrected: 0, updated: 0 },
+  bibtex: [ENTRY("Example2025Invented", works[0]), ENTRY("sample2023", works[1])].join("\n\n"),
+};
+
+const retractions: CheckRetractionsOutput = {
+  checked: 7,
+  works: [works[1], works[4], works[3], works[0], works[2]],
+  not_found: ["10.1234/missing.9"],
+  invalid: ["not a doi"],
+  counts: { retracted: 1, concern: 1, corrected: 1, updated: 0, none: 2 },
+};
+
+const related: RelatedWorksOutput = {
+  work: works[0],
+  groups: [
+    { type: "updated-by", label: "Notices about this work", more: 0, items: [{ id: "10.1234/notice.3", id_type: "doi", url: "https://doi.org/10.1234/notice.3", asserted_by: ["subject", "object"], work: work(9, { title: `Correction: ${TITLES[0]}`, type: "journal-article", type_label: "Journal article", update_to: [CORRECTION], abstract: null }) }] },
+    { type: "has-preprint", label: "Preprint of this work", more: 0, items: [{ id: "10.1234/preprint.0", id_type: "doi", url: "https://doi.org/10.1234/preprint.0", asserted_by: ["object"], work: work(2, { doi: "10.1234/preprint.0", title: TITLES[0] }) }] },
+    { type: "has-review", label: "Peer reviews", more: 0, items: [
+      { id: "10.1234/review.0", id_type: "doi", url: "https://doi.org/10.1234/review.0", asserted_by: ["subject"], work: work(6, { doi: "10.1234/review.0", title: `Review of “${TITLES[0]}”`, type: "peer-review", type_label: "Peer review", abstract: null }) },
+      { id: "10.5555/review.1", id_type: "doi", url: "https://doi.org/10.5555/review.1", asserted_by: ["subject"], work: null },
+    ] },
+    { type: "is-supplemented-by", label: "Supplementary material", more: 0, items: [{ id: "https://example.org/data/7", id_type: "uri", url: "https://example.org/data/7", asserted_by: ["subject"], work: null }] },
+  ],
+  total: 5,
+  found_from_other_side: 1,
+};
+
+const yearly = (from: number, to: number, start: number, growth: number): CountValue[] =>
+  Array.from({ length: to - from + 1 }, (_, i) => {
+    const count = Math.round(start * growth ** i * (1 + 0.08 * Math.sin(i)));
+    return { value: String(from + i), label: String(from + i), count };
+  });
+const values = (pairs: [string, number][]): CountValue[] => pairs.map(([label, count]) => ({ value: label, label, count }));
+// Notice types as Crossref names them, with their labels
+const notices = (pairs: [string, number][]): CountValue[] => pairs.map(([label, count]) => ({ value: label.toLowerCase().replace(/ /g, "_"), label, count }));
+const TYPES = values([["Journal article", 412_880], ["Book chapter", 61_204], ["Conference paper", 40_115], ["Preprint", 18_730], ["Dataset", 2_906]]);
+
+const counts: CountWorksOutput = {
+  query: "preview data",
+  filters: ["from 2000"],
+  total: 545_835,
+  search: { query: "preview data", year_from: 2000 },
+  groups: [
+    { dimension: "year", label: "By year", values: yearly(2000, 2025, 2_500, 1.14), limited: false },
+    { dimension: "type", label: "By type", values: TYPES, limited: false },
+    { dimension: "publisher", label: "By publisher", values: values([["Example Press", 88_410], ["Placeholder Publishing", 61_377], ["Sample Society", 30_002], ["Mockup Media", 12_455]]), limited: true },
+    { dimension: "notice", label: "By notice", values: notices([["Correction", 1_204], ["Retraction", 188], ["Expression of concern", 41]]), limited: false },
+  ],
+};
+
+const coverage = (base: number): CoverageOutput => ({
+  references: Math.min(1, base + 0.3), abstracts: base, orcids: base + 0.2, affiliations: base + 0.1, ror_ids: base / 3, funders: base / 2,
+  award_numbers: base / 3, licences: 1, update_policies: base + 0.25, resource_links: Math.min(1, base + 0.35),
+});
+const noticeCounts: NoticeCounts = {
+  retracted: 212, concern: 37, corrected: 4_118, updated: 96,
+  by_type: notices([["Correction", 3_902], ["Erratum", 216], ["Retraction", 212], ["Addendum", 61], ["Expression of concern", 37], ["Withdrawal", 35]]),
+};
+
+const funderProfile: FunderProfileOutput = {
+  funder: funders.funders[0],
+  uri: "https://doi.org/10.13039/100000001",
+  work_count: 182_340,
+  with_descendants: 611_905,
+  parents: [],
+  children: [
+    { id: "100000002", name: "Example Directorate for Placeholder Sciences" },
+    { id: "100000003", name: "Example Office of Invented Programs" },
+    { id: "100000004", name: "Example Division of Sample Studies" },
+  ],
+  descendant_count: 48,
+  award: null,
+  total: 182_340,
+  by_year: yearly(1990, 2025, 600, 1.12),
+  by_type: values([["Journal article", 151_204], ["Book chapter", 14_880], ["Conference paper", 11_230], ["Preprint", 5_026]]),
+  journals: values([["Journal of Preview Data", 3_022], ["Preview Data Letters", 1_870], ["Proceedings of the Made-up Results Conference", 960]]),
+  latest: works.slice(0, 3),
+  others: [{ id: "501100000001", name: "Example Research Council" }],
+};
+
+const publisherProfile: PublisherProfileOutput = {
+  id: "1234",
+  name: "Example Press",
+  location: "Example City, United States",
+  names: ["Example Society Publications", "Placeholder Books"],
+  prefixes: [{ value: "10.1234", name: "Example Press" }, { value: "10.5678", name: "Example Society Publications" }],
+  dois_total: 1_204_331,
+  dois_current: 182_004,
+  dois_backfile: 1_022_327,
+  by_year: yearly(1950, 2025, 520, 1.07),
+  by_type: TYPES,
+  coverage: { current: coverage(0.62), backfile: coverage(0.21) },
+  notices: noticeCounts,
+  found_by: "prefix",
+  others: [],
+};
+
+const journalProfile: JournalProfileOutput = {
+  journal: journals.journals[0],
+  dois_backfile: 45_098,
+  by_year: yearly(1869, 2025, 70, 1.02),
+  coverage: { current: coverage(0.55), backfile: coverage(0.08) },
+  notices: { ...noticeCounts, retracted: 14, concern: 2, corrected: 822, updated: 9, by_type: notices([["Correction", 790], ["Erratum", 32], ["Retraction", 14], ["Expression of concern", 2]]) },
+  found_by: "name",
+  others: [{ title: "Preview Data Letters", issn: "1234-9999", dois: 6_540 }, { title: "Journal of Preview Data", issn: "1111-2222", dois: 912 }],
+};
+
 const PAGES: Record<string, { view: string; data: object }> = {
   search: { view: "search", data: search },
   "search-empty": { view: "search", data: { ...search, query: "“a search that finds nothing”", filters: [], page: { total: 0, offset: 0, count: 0, rows: 20, next: null }, works: [] } satisfies SearchOutput },
@@ -263,6 +413,14 @@ const PAGES: Record<string, { view: string; data: object }> = {
   "format-citations-unknown": { view: "format-citations", data: { ...citations, style: "oxford", citations: [], suggestions: ["oxford-guide-to-style-notes", "oxford-journals-scimed-numeric", "umea-university-oxford"] } satisfies FormatCitationsOutput },
   "export-ris": { view: "export-ris", data: exported("ris") },
   "export-bibtex": { view: "export-bibtex", data: exported("bibtex") },
+  "check-references": { view: "check-references", data: checked },
+  "check-retractions": { view: "check-retractions", data: retractions },
+  "related-works": { view: "related-works", data: related },
+  "count-works": { view: "count-works", data: counts },
+  "get-funder": { view: "get-funder", data: funderProfile },
+  "get-funder-award": { view: "get-funder", data: { ...funderProfile, award: "EX-2023-0042", total: 14, by_year: yearly(2023, 2025, 3, 1.6), by_type: TYPES.slice(0, 1).map(t => ({ ...t, count: 14 })), journals: journals.journals.slice(0, 1).map(j => ({ value: j.title, label: j.title, count: 6 })), others: [] } satisfies FunderProfileOutput },
+  "get-publisher": { view: "get-publisher", data: publisherProfile },
+  "get-journal": { view: "get-journal", data: journalProfile },
 };
 
 // A view can also be shown with data saved from a real call:
@@ -293,6 +451,11 @@ const ARGS: Record<string, Record<string, unknown>> = {
   search: { query: "preview data layout", year_from: 2020 },
   "doi-lookup": { doi: "10.1234/preview.0" },
   references: { doi: "10.1234/preview.0" },
+  "related-works": { doi: "10.1234/preview.0" },
+  "count-works": { query: "preview data", year_from: 2000, by: ["year", "type", "publisher", "notice"] },
+  "get-funder": { funder: "Example Research Foundation" },
+  "get-publisher": { publisher: "10.1234" },
+  "get-journal": { journal: "preview data" },
 };
 
 // What the views get when they call a tool themselves

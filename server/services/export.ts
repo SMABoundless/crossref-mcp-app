@@ -225,9 +225,17 @@ function suffix(n: number): string {
   return s;
 }
 
-export function toBibtex(items: CrossrefItem[], includeAbstracts = true, taken: string[] = []): string {
+/**
+ * BibTeX for the works. `fixed` gives a key to keep for a work (the key a
+ * reference already had); the others get new keys that clash with none of
+ * those or of `taken`.
+ */
+export function toBibtex(items: CrossrefItem[], includeAbstracts = true, taken: string[] = [], fixed: (string | null)[] = []): string {
   const works = items.map(toWorkDetail);
-  const keys = bibtexKeys(works, taken);
+  const kept = fixed.filter((k): k is string => Boolean(k));
+  const made = bibtexKeys(works.filter((_, i) => !fixed[i]), [...taken, ...kept]);
+  let next = 0;
+  const keys = works.map((_, i) => fixed[i] || made[next++]);
   return works
     .map((w, i) => {
       const type = BIBTEX_TYPES[w.type] ?? "misc";

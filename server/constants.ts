@@ -44,6 +44,18 @@ export const INLINE_FILE_MAX_RECORDS = 100;
 /** Most DOIs one call to crossref_format_citations formats */
 export const MAX_CITATIONS = 25;
 
+/** Most references one call to crossref_check_references checks: each without a DOI is one search */
+export const CHECK_MAX_REFERENCES = 50;
+/** Most DOIs one call to crossref_check_retractions checks: 50 to a request */
+export const RETRACTION_CHECK_MAX = 500;
+/** Related items whose records are fetched to show their titles; the rest are listed by identifier */
+export const RELATED_MAX_RECORDS = 200;
+/** Items listed in one relation group; a dataset can have thousands of parts */
+export const RELATED_GROUP_MAX = 300;
+/** Values a count gives for each dimension unless asked otherwise, and at most */
+export const COUNT_DEFAULT_VALUES = 20;
+export const COUNT_MAX_VALUES = 100;
+
 /** Journals and funders fetched to rank, when fewer are asked for: Crossref's own order puts small namesakes first */
 export const NAME_SEARCH_POOL = 100;
 
