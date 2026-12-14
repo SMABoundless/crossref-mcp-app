@@ -11,6 +11,7 @@ This is an unofficial app. It is not affiliated with or endorsed by Crossref. Cr
 - **Reference lists** as the publisher deposited them. The app checks the DOIs in a reference list for retractions too, so a retracted source cited by a paper shows up.
 - **A check of your own reference list.** Paste citations, DOIs, BibTeX or RIS, and each reference is matched to the publisher's record: wrong years, journals, volumes, pages, authors and DOIs are named, retractions flagged, and corrected BibTeX given back under your own keys.
 - **Links between works** that publishers deposit: preprints and the articles they became, peer reviews, notices, datasets and supplements.
+- **Who cites a work**, listed from [OpenCitations](https://opencitations.net/) (Crossref only counts them), each citing work with its own retraction status. For a retracted paper, the citations are split into those published before and after the retraction.
 - **Counts and profiles.** How many works match a search, by year, type, publisher, journal, funder, licence or notice; and profiles of a funder, publisher or journal, with how fully its records carry references, abstracts, ORCID iDs, affiliations and funding.
 - **Funders and grant numbers**, from the Funder Registry.
 - **Citations in any of about 2,700 styles**, formatted by doi.org from the registered record.
@@ -38,8 +39,9 @@ This is an unofficial app. It is not affiliated with or endorsed by Crossref. Cr
 | `crossref_get_funder` | A funder's profile, by ID or name: its works by year, type and journal, its parent and sub-organisations, its latest works; or the works for one award number |
 | `crossref_get_publisher` | A publisher's profile, by member ID, DOI prefix, DOI or name: DOIs by year and type, how complete its records are, and the notices it has deposited |
 | `crossref_get_journal` | A journal's profile, by ISSN or name: DOIs by year, how complete its records are, and the notices it has published |
+| `crossref_citing_works` | The works citing a work, from OpenCitations, newest or oldest first, each with its Crossref record and status; for a retracted work or one under an expression of concern, counted and listed before and after the notice |
 
-The first ten have the names and arguments of the tools in the Python [crossref-mcp-server](https://github.com/SMABoundless/crossref-mcp-server), so prompts and settings written for it keep working. The other eight are new.
+The first ten have the names and arguments of the tools in the Python [crossref-mcp-server](https://github.com/SMABoundless/crossref-mcp-server), so prompts and settings written for it keep working. The other nine are new.
 
 ### Checking references
 
@@ -54,9 +56,23 @@ Each reference is looked up by its DOI when it has one, and otherwise by searchi
 
 Journal abbreviations (*Proc Natl Acad Sci*), accented and prefixed surnames (*van der Berg*), page ranges written short (*436-44*) and a year given as print, online or issue date are all accepted.
 
+### Citing works
+
+`crossref_citing_works` asks the [OpenCitations Index](https://opencitations.net/index) for the works citing a DOI. OpenCitations reads the references deposited openly with Crossref, DataCite, PubMed, JaLC and OpenAIRE, and publishes them under CC0, so its count differs from Crossref's "Cited by" and misses works whose references are closed. Both counts are shown. The citing works on the page shown are looked up in Crossref, so each carries its own retraction or correction.
+
+When the cited work has a retraction (or, failing that, an expression of concern), each citing work is placed by its publication date:
+
+| Place | Meaning |
+|---|---|
+| Before | Published before the notice |
+| After | Published after it; "a year or more after" is counted apart, as works published soon after a retraction were often written before it |
+| Too close to tell | Dated only to the notice's year or month |
+
+Citing a retracted work is not always an error: some cite it to discuss the retraction. In every view, a work's "Cited by" count opens its citing works in place. Set `CITING_WORKS=off` to remove the tool and that button; OpenCitations is then never contacted.
+
 ### What Crossref does not have
 
-- **No list of citing works.** Crossref counts the Crossref works that cite a work, but does not say which they are. Use OpenAlex or Semantic Scholar for that.
+- **No list of citing works.** Crossref counts the Crossref works that cite a work, but does not say which they are. `crossref_citing_works` gets the list from OpenCitations instead; see [Citing works](#citing-works).
 - **Abstracts are patchy.** Many publishers do not deposit them.
 - **No subject classification.** Search by words, journal or funder instead.
 - **Lists can be read only as far as their 10,000th work.** Narrow the search to go further.
@@ -77,6 +93,7 @@ Journal abbreviations (*Proc Natl Acad Sci*), accented and prefixed surnames (*v
 | Retraction check | `crossref_check_retractions` | Show works with a notice, without one, or not in Crossref; export them |
 | Related works | `crossref_related_works` | See each related work grouped by kind, with who records the link: this work, the other work, or both |
 | Counts | `crossref_count_works` | Read counts as columns by year and bars for the rest; press a year to list its works, most cited first |
+| Citing works | `crossref_citing_works`, and any work's "Cited by" count | Show the citing works published after the notice, before it, or too close to tell; sort newest or oldest first; page; tick and export |
 | Funder, Publisher, Journal | the three profile tools | See works or DOIs by year (the last 40 years, or every year), how complete the records are now and before, the notices deposited; open the latest works or retraction notices in place |
 
 Views arrive folded to one labelled line, so a conversation with many results stays readable; press a line to open it. Nothing is fetched in the background: a view asks Crossref for more only when you press something. A count with a small arrow beside it is a button. The views carry no Crossref logo, and say "Unofficial app" in their header.
@@ -127,6 +144,8 @@ claude mcp add crossref -e CROSSREF_MAILTO=you@example.org -- node /absolute/pat
 |---|---|---|
 | `CROSSREF_MAILTO` | Your email address, so Crossref can reach you about your use and serves you from its polite pool | none |
 | `CROSSREF_PLUS_TOKEN` | A Crossref Metadata Plus token, for subscribers | none |
+| `CITING_WORKS` | `off` to leave out the citing-works tool and never contact OpenCitations | `on` |
+| `OPENCITATIONS_TOKEN` | An [OpenCitations access token](https://opencitations.net/accesstoken), which the service encourages its users to get | none |
 | `VIEWS_START` | Whether views arrive `folded` or `open` | `folded` |
 | `FULL_TEXT_LINKS` | Where "Full text" links go: `libkey`, `resolver` or `off` | `libkey`, or `resolver` when `LINK_RESOLVER_URL` is set |
 | `LIBKEY_LIBRARY_ID` | Your library's LibKey number, to skip LibKey's "choose your library" step | none |
@@ -180,22 +199,23 @@ A tool's reply has two halves: text for the model to read, and data for the view
 
 ### What the server keeps
 
-Nothing is written to disk. While it runs, the server holds in memory the last list of results (for "export those"), up to 2,000 works it has shown (so works ticked on several pages can be exported without asking again), and the list of citation style names. All are gone when the server stops.
+Nothing is written to disk. While it runs, the server holds in memory the last list of results (for "export those"), up to 2,000 works it has shown (so works ticked on several pages can be exported without asking again), the list of citation style names, and the citing-works lists of the last eight works asked about, for an hour, so paging does not fetch a long list again. All are gone when the server stops.
 
 ### Other services contacted
 
 - `api.crossref.org`, for everything about Crossref's works, journals and funders.
 - `doi.org`, to ask which agency registered a DOI Crossref does not hold, and to format citations. doi.org hands these requests on to the agency that registered the DOI: Crossref, or for example DataCite.
 - `citation.doi.org`, for the list of style names, when a style name is not recognised.
+- `api.opencitations.net`, for the works citing a work, unless `CITING_WORKS=off`. It answers with the whole list at once (26 MB for a paper cited 70,000 times, in a few seconds), and its server sometimes closes a reply partway through, so a reply is checked to be whole and asked for again up to four times.
 
-The contact address in `CROSSREF_MAILTO` and the Metadata Plus token are sent only to `api.crossref.org`. The views load nothing from the network: fonts are built in. Links you press open in your browser.
+The contact address in `CROSSREF_MAILTO` and the Metadata Plus token are sent only to `api.crossref.org`; the OpenCitations token only to `api.opencitations.net`. The views load nothing from the network: fonts are built in. Links you press open in your browser.
 
 ## Development
 
 ```bash
 npm test             # offline: unit tests, and end-to-end tests with Crossref and doi.org replaced by canned replies
 npm run build        # type-checks the views against the server's output types, then builds everything
-npm run test:live    # ten checks against the real Crossref and doi.org; needs the network
+npm run test:live    # eleven checks against the real Crossref, doi.org and OpenCitations; needs the network
 npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
 ```
 
@@ -205,7 +225,7 @@ The preview pages check layout and colour only. Links, the clipboard, downloads 
 
 ### Layout
 
-- `server/tools/` holds the tools; `server/services/` the Crossref client, the record shaping, the work store, the search, citation and registration-agency services, the RIS and BibTeX writers, the reference reader and checker, relations, counts and profiles; `server/output-types.ts` the structured data each tool returns.
+- `server/tools/` holds the tools; `server/services/` the Crossref client, the record shaping, the work store, the search, citation and registration-agency services, the RIS and BibTeX writers, the reference reader and checker, relations, counts and profiles, and the OpenCitations client; `server/output-types.ts` the structured data each tool returns.
 - `ui/` holds one page per tool and `ui/shared/` the components and styles. Each view is built into a single self-contained HTML file with fonts inlined, because views run in a sandboxed frame with no network.
 - The look is a house style shared with sibling apps. An app sets only `--app-accent` and `--app-accent-soft` at the top of `ui/shared/styles/base.css`; this one uses green.
 

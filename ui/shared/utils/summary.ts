@@ -4,7 +4,7 @@
 // Every function here is pure, so the labels can be tested without a browser.
 
 import type {
-  CheckReferencesOutput, CheckRetractionsOutput, CountWorksOutput, DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderProfileOutput,
+  CheckReferencesOutput, CheckRetractionsOutput, CitingWorksOutput, CountWorksOutput, DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderProfileOutput,
   FunderSearchOutput, JournalProfileOutput, JournalSearchOutput, NoticeCounts, OffsetPage, PublisherProfileOutput, ReferencesOutput,
   RelatedWorksOutput, SearchOutput, WorkOutput,
 } from "../../../server/output-types";
@@ -154,6 +154,19 @@ function related(d: RelatedWorksOutput): ViewSummary {
   };
 }
 
+function citing(d: CitingWorksOutput): ViewSummary {
+  const n = d.notice;
+  const what = n?.level === "retracted" ? "retraction" : "concern";
+  return {
+    title: `Citing: ${quote(shorten(d.work.title, 60))}`,
+    facts: d.total > 0 ? present([count(d.total, "citing work"), n ? `${num(n.after)} after the ${what}` : null, d.period !== "all" ? `showing ${d.period === "unclear" ? "those too close to tell" : `those ${d.period}`}` : null]) : [],
+    alerts: [
+      ...(d.total === 0 ? [{ tone: "warn", text: "None listed" } as SummaryAlert] : []),
+      ...(d.work.status && STATUS_ALERT[d.work.status] ? [STATUS_ALERT[d.work.status]] : []),
+    ],
+  };
+}
+
 function counts(d: CountWorksOutput): ViewSummary {
   const scope = [d.query, ...d.filters].filter(Boolean).join(" · ");
   return {
@@ -210,6 +223,7 @@ const SUMMARIES: Record<string, (data: unknown, args: Args) => ViewSummary> = {
   crossref_check_retractions: on<CheckRetractionsOutput>(checkRetractions),
   crossref_related_works: on<RelatedWorksOutput>(related),
   crossref_count_works: on<CountWorksOutput>(counts),
+  crossref_citing_works: on<CitingWorksOutput>(citing),
   crossref_get_funder: on<FunderProfileOutput>((d) => ({
     title: `Funder: ${shorten(d.funder.name, 60)}`,
     facts: present([d.award ? `award ${d.award}: ${count(d.total, "work")}` : count(d.work_count, "work"), d.funder.location]),

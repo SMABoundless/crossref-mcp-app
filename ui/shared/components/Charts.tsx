@@ -12,13 +12,15 @@ interface YearChartProps {
   /** Given when a bar can be pressed to list that year's works */
   onPick?: (year: string) => void;
   picked?: string | null;
+  /** A year to mark with a line, e.g. a retraction: its bars and those after it are drawn in the warning colour */
+  mark?: { year: string; label: string };
 }
 
 /**
  * Counts by year as columns. Long histories show their last 40 years first.
  * Each bar is labelled for screen readers, and is a button when it opens the year's works.
  */
-export function YearChart({ values, unit, onPick, picked }: YearChartProps) {
+export function YearChart({ values, unit, onPick, picked, mark }: YearChartProps) {
   const [all, setAll] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   // The every-year chart is wider than the view: it opens at its latest years
@@ -54,6 +56,18 @@ export function YearChart({ values, unit, onPick, picked }: YearChartProps) {
           <line x1={left - 4} x2={width} y1={chartH} y2={chartH} class="chart-axis" />
           <text x={left - 8} y={10} text-anchor="end" class="chart-tick">{formatNumber(max)}</text>
           <text x={left - 8} y={chartH} text-anchor="end" class="chart-tick">0</text>
+          {mark && (() => {
+            const at = shown.findIndex((v) => v.value === mark.year);
+            if (at < 0) return null;
+            const x = left + at * (barW + gap) - gap / 2;
+            const right = at > shown.length / 2;
+            return (
+              <g aria-hidden="true">
+                <line x1={x} x2={x} y1={14} y2={chartH} class="chart-mark" />
+                <text x={right ? x - 4 : x + 4} y={10} text-anchor={right ? "end" : "start"} class="chart-tick chart-mark-label">{mark.label}</text>
+              </g>
+            );
+          })()}
           {shown.map((v, i) => {
             const h = Math.max(v.count > 0 ? 1 : 0, Math.round((v.count / max) * (chartH - 4)));
             const x = left + i * (barW + gap);
@@ -76,7 +90,7 @@ export function YearChart({ values, unit, onPick, picked }: YearChartProps) {
                     <title>{label}</title>
                   </rect>
                 ) : (
-                  <rect x={x} y={chartH - h} width={barW} height={h} class="chart-bar">
+                  <rect x={x} y={chartH - h} width={barW} height={h} class={`chart-bar${mark && v.value >= mark.year ? " chart-bar-after" : ""}`}>
                     <title>{label}</title>
                   </rect>
                 )}

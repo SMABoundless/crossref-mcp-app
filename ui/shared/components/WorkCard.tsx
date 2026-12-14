@@ -1,9 +1,10 @@
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
-import type { DoiLookupOutput, ReferencesOutput, UpdateOutput, WorkOutput } from "../../../server/output-types";
+import type { CitingWorksOutput, DoiLookupOutput, ReferencesOutput, UpdateOutput, WorkOutput } from "../../../server/output-types";
 import type { ShellContext } from "./AppShell";
 import { MetricBadge } from "./MetricBadge";
-// A card can open the work's references or its full record, and those show cards: the components refer to each other on purpose
+// A card can open the work's references, citing works or full record, and those show cards: the components refer to each other on purpose
+import { CitingList, citingWorksOn } from "./CitingList";
 import { ReferenceList } from "./ReferenceList";
 import { WorkDetail } from "./WorkDetail";
 import { LEVEL_CLASS, LEVEL_LABEL, formatAuthors, sourceText, sourcesText } from "../utils/format";
@@ -68,12 +69,13 @@ interface WorkCardProps {
   ctx?: ShellContext;
 }
 
-type Panel = "details" | "references";
+type Panel = "details" | "references" | "citing";
 
 export function WorkCard({ work, selected, onToggle, selectionFull, marks, ctx }: WorkCardProps) {
   const [panel, setPanel] = useState<Panel | null>(null);
   const detail = useLoader<DoiLookupOutput>(ctx, "crossref_doi_lookup");
   const refs = useLoader<ReferencesOutput>(ctx, "crossref_references");
+  const citing = useLoader<CitingWorksOutput>(ctx, "crossref_citing_works");
   const can = Boolean(ctx?.callTool);
   const open = (which: Panel) => {
     if (panel === which) {
@@ -83,6 +85,7 @@ export function WorkCard({ work, selected, onToggle, selectionFull, marks, ctx }
     setPanel(which);
     if (which === "details" && !detail.data) void detail.load({ doi: work.doi });
     if (which === "references" && !refs.data) void refs.load({ doi: work.doi });
+    if (which === "citing" && !citing.data) void citing.load({ doi: work.doi, rows: 10 });
   };
   const source = sourceText(work);
   const minor = work.status === "corrected" || work.status === "updated";
@@ -115,7 +118,13 @@ export function WorkCard({ work, selected, onToggle, selectionFull, marks, ctx }
       <div class="metric-row">
         {marks}
         <span class="badge type-badge">{work.type_label}</span>
-        <MetricBadge label="Cited by" value={work.cited_by} title="Crossref works that cite this one (Crossref does not list them)" />
+        <MetricBadge
+          label="Cited by"
+          value={work.cited_by}
+          onClick={can && citingWorksOn() && work.cited_by > 0 ? () => open("citing") : undefined}
+          open={panel === "citing"}
+          title={can && citingWorksOn() ? "Crossref's count. Press to list the citing works, from OpenCitations" : "Crossref works that cite this one (Crossref does not list them)"}
+        />
         {work.references_count > 0 && (
           <MetricBadge
             label="References"
@@ -163,6 +172,13 @@ export function WorkCard({ work, selected, onToggle, selectionFull, marks, ctx }
               {detail.loading && <p class="muted" role="status">Fetching the full record…</p>}
               {detail.error && <div class="notice" role="alert">The record could not be fetched: {detail.error}</div>}
               {detail.data?.kind === "work" && <WorkDetail data={detail.data} ctx={ctx} nested />}
+            </>
+          )}
+          {panel === "citing" && (
+            <>
+              {citing.loading && !citing.data && <p class="muted" role="status">Fetching the citing works from OpenCitations…</p>}
+              {citing.error && <div class="notice" role="alert">The citing works could not be fetched: {citing.error}</div>}
+              {citing.data && <CitingList data={citing.data} ctx={ctx} nested busy={citing.loading} onNavigate={(c) => void citing.load(c, true)} onClose={() => setPanel(null)} />}
             </>
           )}
           {panel === "references" && (

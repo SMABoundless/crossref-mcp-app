@@ -22,7 +22,11 @@ export function viewSettings(env: Record<string, string | undefined> = process.e
   };
 }
 
-/** Writes the choice on a view's page, where the view reads it as it starts. */
-export function withViewSettings(html: string, start: ViewsStart): string {
-  return html.replace(/<html\b/i, `<html data-views-start="${start}"`);
+/**
+ * Writes the installation's choices on a view's page, where the view reads
+ * them as it starts: folded or open, and whether citing works can be listed
+ * (when not, a work's "Cited by" count is not a button).
+ */
+export function withViewSettings(html: string, start: ViewsStart, citing = true): string {
+  return html.replace(/<html\b/i, `<html data-views-start="${start}" data-citing-works="${citing ? "on" : "off"}"`);
 }

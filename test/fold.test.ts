@@ -17,7 +17,8 @@ test("a setting that cannot be used is ignored with a warning", () => {
 
 test("the choice is written on the view's page, where the view reads it", () => {
   const html = withViewSettings('<!DOCTYPE html>\n<html lang="en"><head></head></html>', "open");
-  assert.equal(html, '<!DOCTYPE html>\n<html data-views-start="open" lang="en"><head></head></html>');
+  assert.equal(html, '<!DOCTYPE html>\n<html data-views-start="open" data-citing-works="on" lang="en"><head></head></html>');
+  assert.match(withViewSettings("<html>", "folded", false), /data-citing-works="off"/);
 });
 
 test("the export view starts open whatever the setting; others follow it", () => {

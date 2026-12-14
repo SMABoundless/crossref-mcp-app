@@ -20,7 +20,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { basename, join } from "node:path";
 import { COMMON_STYLES } from "../server/constants.js";
 import type {
-  CheckReferencesOutput, CheckRetractionsOutput, CountValue, CountWorksOutput, CoverageOutput, FunderProfileOutput, JournalProfileOutput, NoticeCounts,
+  CheckReferencesOutput, CheckRetractionsOutput, CitingItem, CitingWorksOutput, CountValue, CountWorksOutput, CoverageOutput, FunderProfileOutput, JournalProfileOutput, NoticeCounts,
   PublisherProfileOutput, RelatedWorksOutput,
   DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderSearchOutput, JournalOutput, JournalSearchOutput, ReferenceOutput, ReferencesOutput,
   SearchOutput, UpdateOutput, WorkDetailOutput, WorkOutput,
@@ -397,6 +397,35 @@ const journalProfile: JournalProfileOutput = {
   others: [{ title: "Preview Data Letters", issn: "1234-9999", dois: 6_540 }, { title: "Journal of Preview Data", issn: "1111-2222", dois: 912 }],
 };
 
+// ---------- Made-up data for citing works ----------
+const RETRACTED_2019 = notice("retraction", "Retraction", "retracted", 7, ["publisher", "retraction-watch"], "2019-06-14");
+const citedWork = work(7, { title: "A made-up trial whose retraction the preview shows", year: 2012, date: "2012-04-02", updates: [RETRACTED_2019], status: "retracted", cited_by: 1_204 });
+const citingItem = (w: WorkOutput | null, date: string, period: CitingItem["period"], over: Partial<CitingItem> = {}): CitingItem => ({
+  doi: w?.doi ?? null, ids: [], date, period, journal_self: false, author_self: false, work: w, ...over,
+});
+const citingWorks: CitingWorksOutput = {
+  work: citedWork,
+  total: 1_311,
+  with_doi: 1_270,
+  crossref_count: 1_204,
+  self_journal: 22,
+  self_author: 9,
+  by_year: [42, 88, 120, 131, 140, 152, 149, 96, 71, 64, 70, 58, 66, 41].map((count, i) => ({ value: String(2012 + i), label: String(2012 + i), count })),
+  undated: 19,
+  notice: { level: "retracted", label: "Retraction", date: "2019-06-14", doi: "10.1234/notice.7", before: 822, after: 452, unclear: 18, undated: 19, a_year_on: 388 },
+  period: "all",
+  sort: "newest",
+  page: { total: 1_311, offset: 0, count: 6, rows: 25, next: 25 },
+  citing: [
+    citingItem(work(0, { year: 2025 }), "2025-03-02", "after"),
+    citingItem(null, "2024", "after", { ids: ["pmid:38000001", "openalex:W1"] }),
+    citingItem(works[1], "2023-11-20", "after", { author_self: true }),
+    citingItem(null, "2021-07-01", "after", { doi: "10.5555/dataset.7", ids: ["openalex:W2"] }),
+    citingItem(work(2, { year: 2019 }), "2019", "unclear"),
+    citingItem(work(3, { year: 2018 }), "2018-02-11", "before"),
+  ],
+};
+
 const PAGES: Record<string, { view: string; data: object }> = {
   search: { view: "search", data: search },
   "search-empty": { view: "search", data: { ...search, query: "“a search that finds nothing”", filters: [], page: { total: 0, offset: 0, count: 0, rows: 20, next: null }, works: [] } satisfies SearchOutput },
@@ -421,6 +450,8 @@ const PAGES: Record<string, { view: string; data: object }> = {
   "get-funder-award": { view: "get-funder", data: { ...funderProfile, award: "EX-2023-0042", total: 14, by_year: yearly(2023, 2025, 3, 1.6), by_type: TYPES.slice(0, 1).map(t => ({ ...t, count: 14 })), journals: journals.journals.slice(0, 1).map(j => ({ value: j.title, label: j.title, count: 6 })), others: [] } satisfies FunderProfileOutput },
   "get-publisher": { view: "get-publisher", data: publisherProfile },
   "get-journal": { view: "get-journal", data: journalProfile },
+  "citing-works": { view: "citing-works", data: citingWorks },
+  "citing-works-none": { view: "citing-works", data: { ...citingWorks, work: work(5), total: 0, with_doi: 0, crossref_count: 3, self_author: 0, self_journal: 0, by_year: [], undated: 0, notice: null, page: { total: 0, offset: 0, count: 0, rows: 25, next: null }, citing: [] } satisfies CitingWorksOutput },
 };
 
 // A view can also be shown with data saved from a real call:
@@ -456,6 +487,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   "get-funder": { funder: "Example Research Foundation" },
   "get-publisher": { publisher: "10.1234" },
   "get-journal": { journal: "preview data" },
+  "citing-works": { doi: "10.1234/preview.7" },
 };
 
 // What the views get when they call a tool themselves
@@ -464,6 +496,7 @@ const REPLIES: Record<string, object> = {
   crossref_references: references,
   crossref_journal_works: { ...search, label: "Works in Preview Data", query: "", filters: ["ISSN 1234-5678"], sort: "published", page: { total: 48_210, offset: 0, count: 5, rows: 10, next: 10 } } satisfies SearchOutput,
   crossref_search: { ...search, label: "Search", query: "", filters: ["funder 100000001"], sort: "published", page: { total: 2_310, offset: 0, count: 5, rows: 10, next: 10 } } satisfies SearchOutput,
+  crossref_citing_works: { ...citingWorks, work: works[0], notice: null, page: { ...citingWorks.page, rows: 10 }, citing: citingWorks.citing.map(c => ({ ...c, period: null })) } satisfies CitingWorksOutput,
   crossref_format_citations: { ...citations, citations: citations.citations.slice(0, 1) } satisfies FormatCitationsOutput,
 };
 

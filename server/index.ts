@@ -8,6 +8,7 @@ import { SERVER_NAME } from "./constants.js";
 import { describeFullTextConfig, fullTextConfig } from "./services/full-text.js";
 import { mailto, plusToken } from "./services/client.js";
 import { viewSettings } from "./services/view-settings.js";
+import { citingSettings } from "./services/opencitations.js";
 
 // ============================================
 // Stdio transport (default, for Claude Desktop)
@@ -101,6 +102,11 @@ if (fullText.mode !== "libkey" || fullText.libraryId) console.error(describeFull
 // Whether views start folded or open
 const views = viewSettings();
 if (views.warning) console.error(`Warning: ${views.warning}`);
+
+// Whether citing works are fetched from OpenCitations
+const citing = citingSettings();
+if (citing.warning) console.error(`Warning: ${citing.warning}`);
+if (!citing.enabled) console.error("Citing works are off (CITING_WORKS=off): OpenCitations is never asked.");
 
 if (transport === "http") {
   runHTTP().catch(error => {

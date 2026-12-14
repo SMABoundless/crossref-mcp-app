@@ -7,6 +7,8 @@ import { registerCitationTools } from "./tools/citations.js";
 import { registerExportTools } from "./tools/export.js";
 import { registerCheckTools } from "./tools/checks.js";
 import { registerExploreTools } from "./tools/explore.js";
+import { registerCitingTools } from "./tools/citing.js";
+import { citingSettings } from "./services/opencitations.js";
 import { registerAllUiResources } from "./resources/ui-resources.js";
 import { INSTRUCTIONS, registerSkill } from "./resources/skill.js";
 
@@ -20,6 +22,8 @@ export function createServer(): McpServer {
   registerExportTools(server);
   registerCheckTools(server);
   registerExploreTools(server);
+  // Citing works come from OpenCitations; CITING_WORKS=off leaves the tool out and never asks it
+  if (citingSettings().enabled) registerCitingTools(server);
   registerAllUiResources(server);
   registerSkill(server);
   return server;

@@ -5,11 +5,12 @@ import type { McpServer } from "@modelcontextprotocol/server";
 export const SKILL_URI = "skill://crossref-guide/SKILL.md";
 
 /** Read by every client on connecting: short, as it costs context in every conversation. */
-export const INSTRUCTIONS = `Crossref holds the metadata publishers deposit for 180 million+ DOIs: bibliographic detail, authors with ORCID iDs, funders and grant numbers, licences, reference lists, and retractions and corrections (with Retraction Watch's data). Its abstracts are patchy and it does not list citing works.
+export const INSTRUCTIONS = `Crossref holds the metadata publishers deposit for 180 million+ DOIs: bibliographic detail, authors with ORCID iDs, funders and grant numbers, licences, reference lists, and retractions and corrections (with Retraction Watch's data). Its abstracts are patchy and it counts citing works without listing them.
 Find works: crossref_search (bibliographic= matches a whole citation; funder= takes an ID from crossref_funder_search), crossref_title_search, crossref_author_search, crossref_journal_works (ISSN from crossref_journal_search).
 One work: crossref_doi_lookup (follows retired DOIs; names the agency for DataCite and other DOIs). Its references, each checked for retractions: crossref_references.
 Check: crossref_check_references (any reference list, .bib or .ris: found, found with errors named field by field, not found, or cannot verify; corrected BibTeX), crossref_check_retractions (many DOIs at once).
 Explore: crossref_related_works (preprint and published versions, reviews, notices), crossref_count_works (counts by year, type, journal, funder, licence… for any search), crossref_get_funder (with award= for one grant), crossref_get_publisher, crossref_get_journal (metadata coverage, notices).
+Citing works (from OpenCitations, when the installation allows it): crossref_citing_works, with citations of a retracted work counted before and after the retraction.
 Citations and files: crossref_format_citations (any CSL style), crossref_export_ris, crossref_export_bibtex (the last results, or DOIs named).
 Mention any retraction or expression of concern a result carries. The fuller guide is the resource ${SKILL_URI}.`;
 
@@ -23,7 +24,7 @@ description: How to use the Crossref MCP App's tools well: searching Crossref, c
 Crossref is the DOI registration agency for most journals, books and conference proceedings. It holds what publishers deposit, so:
 
 - It is **strong on**: exact bibliographic detail, DOIs, ISSNs and ISBNs, author ORCID iDs and affiliations, funders and grant numbers, licences, deposited reference lists, links between versions (preprint to published), and retractions, expressions of concern and corrections. Since 2023 Crossref includes Retraction Watch's database, so retractions are recorded even when the publisher did not deposit a notice.
-- It is **weak on**: abstracts (many publishers do not deposit them), subject classification, and who cites a work. Crossref gives a count of citing works but not the list; use OpenAlex or Semantic Scholar for that.
+- It is **weak on**: abstracts (many publishers do not deposit them), subject classification, and who cites a work. Crossref gives a count of citing works but not the list; crossref_citing_works gets the list from OpenCitations.
 - About one DOI in six is not Crossref's: DataCite registers most datasets and software. crossref_doi_lookup names the agency and gives its record.
 
 ## Choosing a tool
@@ -39,6 +40,7 @@ Crossref is the DOI registration agency for most journals, books and conference 
 | Check a reference list someone wrote (invented or garbled references, wrong details) | crossref_check_references, with the list, .bib or .ris pasted as text |
 | Check many DOIs for retractions | crossref_check_retractions |
 | A preprint's published version, or the other way round; peer reviews; corrections | crossref_related_works |
+| Who cites a work; whether a retracted work is still cited | crossref_citing_works (period=after lists those published after the retraction) |
 | How many works, by year, type, journal, funder, licence | crossref_count_works with the same arguments as crossref_search |
 | What came out of a grant | crossref_get_funder with award |
 | How complete a publisher's or journal's metadata is | crossref_get_publisher, crossref_get_journal |
@@ -80,6 +82,14 @@ A free-text citation's fields are read by guesswork, so for it only the DOI, tit
 
 - crossref_count_works counts along up to six dimensions in one request. Subjects are the journal's, not the work's. Affiliations are as publishers wrote them, so one institution appears under several spellings; ror counts by ROR ID instead, where publishers recorded one.
 - The coverage figures in crossref_get_publisher and crossref_get_journal say what share of records carry each kind of metadata. Low coverage explains thin results: a publisher that deposits no abstracts or references will not show them in any tool.
+
+## Citing works
+
+crossref_citing_works lists the works citing a DOI from the OpenCitations Index, which reads the references deposited openly with Crossref, DataCite, PubMed and others. Its count differs from Crossref's "cited by" (each reads a different set of references) and misses works whose references are closed; say which count you quote.
+
+For a retracted work, or one under an expression of concern, the citing works are split by publication date: before the notice, after it, and too close to tell (dated only to the notice's year or month). A work published within months of a retraction was often written before it, so the count "a year or more after" is the fairer measure of continued citation. Citing a retracted paper is not always an error: some cite it to discuss the retraction. Each citing work's own retraction status is shown too.
+
+The tool is absent when the installation sets CITING_WORKS=off; then say that citing works cannot be listed here, and suggest OpenAlex or Semantic Scholar.
 
 ## Exports
 

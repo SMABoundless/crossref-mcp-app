@@ -546,3 +546,61 @@ export interface JournalProfileOutput {
   found_by: "issn" | "name";
   others: { title: string; issn: string | null; dois: number }[];
 }
+
+// ---------- Phase 3: citing works ----------
+
+export type CitingPeriod = "before" | "after" | "unclear";
+
+/** One work citing the work asked about. */
+export interface CitingItem {
+  doi: string | null;
+  /** Its other identifiers, e.g. "pmid:12345" */
+  ids: string[];
+  /** Its publication date as OpenCitations gives it: YYYY-MM-DD, YYYY-MM or YYYY; null when unknown */
+  date: string | null;
+  /** Against the cited work's notice, when it has one */
+  period: CitingPeriod | null;
+  /** The two works share a journal, or an author */
+  journal_self: boolean;
+  author_self: boolean;
+  /** Its Crossref record, with its own retraction status; null when it has no Crossref DOI */
+  work: WorkOutput | null;
+}
+
+/** The notice the citations are split around: a retraction, or else an expression of concern. */
+export interface CitingNotice {
+  level: "retracted" | "concern";
+  label: string;
+  /** YYYY-MM-DD, as far as known */
+  date: string;
+  doi: string | null;
+  before: number;
+  after: number;
+  /** Dated only to the notice's year or month, so not placeable */
+  unclear: number;
+  /** No date at all */
+  undated: number;
+  /** Published a year or more after the notice */
+  a_year_on: number;
+}
+
+export interface CitingWorksOutput {
+  /** The work cited */
+  work: WorkOutput;
+  /** Works OpenCitations lists as citing it */
+  total: number;
+  with_doi: number;
+  /** Crossref's own count, for comparison */
+  crossref_count: number;
+  self_journal: number;
+  self_author: number;
+  /** Citing works by year of publication */
+  by_year: CountValue[];
+  undated: number;
+  notice: CitingNotice | null;
+  /** Which citing works are listed */
+  period: "all" | CitingPeriod;
+  sort: "newest" | "oldest";
+  page: OffsetPage;
+  citing: CitingItem[];
+}
