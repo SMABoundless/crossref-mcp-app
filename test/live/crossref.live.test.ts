@@ -5,7 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../../server/create-server.js";
-import type { DoiLookupOutput, FormatCitationsOutput, FunderSearchOutput, JournalSearchOutput, ReferencesOutput, SearchOutput } from "../../server/output-types.js";
+import type {
+  CheckReferencesOutput, CheckRetractionsOutput, CountWorksOutput, DoiLookupOutput, FormatCitationsOutput, FunderProfileOutput, FunderSearchOutput,
+  JournalProfileOutput, JournalSearchOutput, PublisherProfileOutput, ReferencesOutput, RelatedWorksOutput, SearchOutput,
+} from "../../server/output-types.js";
 
 async function connect(): Promise<Client> {
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -61,3 +64,45 @@ test("doi.org formats a citation, and refuses a style it does not know", async (
 });
 
 test.after(() => client.close());
+
+test("a reference list: a right one found, a retracted one flagged, a DOI belonging to another work caught, an invented one not found", async () => {
+  const d = await call<CheckReferencesOutput>("crossref_check_references", {
+    text: [
+      "LeCun Y, Bengio Y, Hinton G. Deep learning. Nature. 2015;521(7553):436-44.",
+      "Wakefield AJ, Murch SH, Anthony A, et al. Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children. Lancet. 1998;351(9103):637-41.",
+      "He K, Zhang X, Ren S, Sun J. Deep residual learning for image recognition. CVPR 2016, pp. 770-778. doi:10.1038/nature14539",
+      "Smith J, Okafor A. Purple elephants in quantum gardens: a randomized trial. J Imag Res. 2019;12:1-9.",
+    ].join("\n"),
+  });
+  assert.deepEqual(d.references.map(r => r.verdict), ["found", "found", "found_with_errors", "not_found"]);
+  assert.equal(d.references[1].work?.status, "retracted");
+  assert.equal(d.references[2].work?.doi.toLowerCase(), "10.1109/cvpr.2016.90");
+  assert.deepEqual(d.references[2].problems.map(p => p.field), ["doi"]);
+});
+
+test("retractions are found for a batch of DOIs; a DataCite DOI is not in Crossref", async () => {
+  const d = await call<CheckRetractionsOutput>("crossref_check_retractions", { dois: ["10.1016/S0140-6736(97)11096-0", "10.1038/nature14539", "10.5061/dryad.8515"] });
+  assert.equal(d.counts.retracted, 1);
+  assert.deepEqual(d.not_found, ["10.5061/dryad.8515"]);
+});
+
+test("a published article's preprint is found from the preprint's side too", async () => {
+  const d = await call<RelatedWorksOutput>("crossref_related_works", { doi: "10.1364/OE.572415" });
+  const pre = d.groups.find(g => g.type === "has-preprint");
+  assert.ok(pre && pre.items.some(i => i.id.toLowerCase() === "10.1364/opticaopen.29459153.v1"));
+});
+
+test("counts, a funder, a publisher and a journal", async () => {
+  const c = await call<CountWorksOutput>("crossref_count_works", { query: "crispr", year_from: 2020, by: ["year", "notice"] });
+  assert.ok(c.total > 10_000);
+  assert.ok(c.groups[0].values.some(v => v.value === "2021"));
+  const f = await call<FunderProfileOutput>("crossref_get_funder", { funder: "100000076" });
+  assert.equal(f.parents[0]?.id, "100000001");
+  assert.ok(f.with_descendants! >= f.work_count);
+  const p = await call<PublisherProfileOutput>("crossref_get_publisher", { publisher: "10.1371" });
+  assert.equal(p.id, "340");
+  assert.ok(p.notices.retracted > 100);
+  const j = await call<JournalProfileOutput>("crossref_get_journal", { journal: "0028-0836" });
+  assert.equal(j.journal.title, "Nature");
+  assert.ok(j.by_year.length > 100);
+});

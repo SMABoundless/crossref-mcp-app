@@ -323,3 +323,226 @@ export interface FormatCitationsOutput {
   /** When the style was not known: names that contain the words asked for */
   suggestions: string[];
 }
+
+// ============================================
+// Phase 2: checking, relations, counts and profiles
+// ============================================
+
+/**
+ * What a reference check concluded.
+ * found: Crossref has the work and the reference agrees with it.
+ * found_with_errors: Crossref has the work, but the reference gets something wrong (see `problems`).
+ * not_found: nothing in Crossref matches closely enough.
+ * unverifiable: Crossref cannot settle it: too little to go on, or a DOI another agency registered.
+ */
+export type ReferenceVerdict = "found" | "found_with_errors" | "not_found" | "unverifiable";
+
+/** What a reference says, as far as it could be read. */
+export interface CitedFields {
+  title: string | null;
+  /** Family names, in order */
+  authors: string[];
+  year: number | null;
+  journal: string | null;
+  volume: string | null;
+  issue: string | null;
+  pages: string | null;
+  doi: string | null;
+}
+
+export type CheckedField = "doi" | "title" | "author" | "year" | "journal" | "volume" | "issue" | "pages";
+
+/** One way a reference differs from Crossref's record. */
+export interface ReferenceProblem {
+  field: CheckedField;
+  /** What the reference says */
+  cited: string | null;
+  /** What Crossref's record says */
+  crossref: string | null;
+  /** For people, e.g. "The year is 2016; Crossref has 2015." */
+  note: string;
+}
+
+export interface CheckedReference {
+  /** Its place in the list, from 1 */
+  index: number;
+  /** The reference as given (a BibTeX or RIS record as one line of its fields) */
+  text: string;
+  /** How it was given */
+  format: "text" | "doi" | "bibtex" | "ris";
+  /** The BibTeX key it had, kept in the corrected entry */
+  key: string | null;
+  cited: CitedFields;
+  verdict: ReferenceVerdict;
+  /** How the work was found: by the reference's DOI, or by searching Crossref with the citation */
+  found_by: "doi" | "search" | null;
+  problems: ReferenceProblem[];
+  /** Anything else worth saying, e.g. why it could not be verified */
+  notes: string[];
+  /** The work matched; for not_found, the nearest record, when one came close */
+  work: WorkOutput | null;
+  /** The agency that registered the reference's DOI, when it is not Crossref */
+  agency: string | null;
+  /** A BibTeX entry made from Crossref's record, under the reference's own key when it had one */
+  bibtex: string | null;
+}
+
+export interface CheckReferencesOutput {
+  references: CheckedReference[];
+  counts: Record<ReferenceVerdict, number>;
+  /** How many matched works have each level of update */
+  flagged: Record<UpdateLevel, number>;
+  /** Every corrected BibTeX entry, ready to paste */
+  bibtex: string;
+}
+
+export interface CheckRetractionsOutput {
+  /** DOIs looked up, after repeats were removed */
+  checked: number;
+  /** The works Crossref holds, in the order given */
+  works: WorkOutput[];
+  /** DOIs Crossref holds no record for */
+  not_found: string[];
+  /** Entries that are not DOIs */
+  invalid: string[];
+  /** How many works are at each level; "none" for no notice recorded */
+  counts: Record<UpdateLevel | "none", number>;
+}
+
+/** Something related to a work. */
+export interface RelatedItem {
+  id: string;
+  id_type: string;
+  url: string | null;
+  /** Who says so: "subject" (this work's record), "object" (the other work's record), or both */
+  asserted_by: string[];
+  /** The other work's record, when it is a DOI Crossref holds */
+  work: WorkOutput | null;
+}
+
+export interface RelatedGroup {
+  /** Crossref's relation type, e.g. has-preprint; "updated-by" and "update-to" for notices */
+  type: string;
+  label: string;
+  items: RelatedItem[];
+  /** Items in Crossref's record past those listed */
+  more: number;
+}
+
+export interface RelatedWorksOutput {
+  work: WorkOutput;
+  groups: RelatedGroup[];
+  /** How many related items in all */
+  total: number;
+  /** Works that name this one in their own records, found by asking Crossref which records point at it */
+  found_from_other_side: number;
+}
+
+/** One value of a count, e.g. 2021 with 4,997 works. */
+export interface CountValue {
+  /** As Crossref gives it: a year, a name, an address */
+  value: string;
+  /** For people, when it differs: a licence's name, a type's label */
+  label: string;
+  count: number;
+}
+
+export type CountDimension =
+  | "year" | "type" | "publisher" | "journal" | "funder" | "licence" | "affiliation" | "subject" | "ror" | "orcid" | "notice" | "relation";
+
+export interface CountGroup {
+  dimension: CountDimension;
+  label: string;
+  values: CountValue[];
+  /** True when only the largest values were asked for, so others exist */
+  limited: boolean;
+}
+
+export interface CountWorksOutput {
+  query: string;
+  filters: string[];
+  total: number;
+  groups: CountGroup[];
+  /** The search, as crossref_search takes it, so a view can list the works behind a bar */
+  search: Record<string, unknown>;
+}
+
+/** Shares of records that carry each kind of metadata, 0 to 1; null when not given. */
+export interface CoverageOutput {
+  references: number | null;
+  abstracts: number | null;
+  orcids: number | null;
+  affiliations: number | null;
+  ror_ids: number | null;
+  funders: number | null;
+  award_numbers: number | null;
+  licences: number | null;
+  /** Crossmark: the publisher records corrections and retractions */
+  update_policies: number | null;
+  /** Links to full text */
+  resource_links: number | null;
+}
+
+export interface FunderProfileOutput {
+  funder: FunderRecordOutput;
+  uri: string;
+  /** Works Crossref records as funded by it; and by it or any of its sub-organisations (which includes its own) */
+  work_count: number;
+  with_descendants: number | null;
+  /** From the top of its hierarchy down to its parent */
+  parents: { id: string; name: string }[];
+  /** Its sub-organisations one level down */
+  children: { id: string; name: string }[];
+  /** How many sub-organisations at every level */
+  descendant_count: number;
+  /** The award number counted, when one was asked for */
+  award: string | null;
+  /** Works counted below: the funder's own, or those for the award */
+  total: number;
+  by_year: CountValue[];
+  by_type: CountValue[];
+  journals: CountValue[];
+  latest: WorkOutput[];
+  /** When the funder was found by name: the others that matched */
+  others: { id: string; name: string }[];
+}
+
+export interface NoticeCounts {
+  retracted: number;
+  concern: number;
+  corrected: number;
+  updated: number;
+  /** By Crossref's type, tidied */
+  by_type: CountValue[];
+}
+
+export interface PublisherProfileOutput {
+  id: string;
+  name: string;
+  location: string | null;
+  /** Other names it publishes under */
+  names: string[];
+  prefixes: { value: string; name: string | null }[];
+  dois_total: number;
+  dois_current: number;
+  dois_backfile: number;
+  by_year: CountValue[];
+  by_type: CountValue[];
+  /** current: this year and the two before; backfile: older */
+  coverage: { current: CoverageOutput; backfile: CoverageOutput };
+  /** Notices of retraction, correction and the like that it has deposited */
+  notices: NoticeCounts;
+  /** How it was found */
+  found_by: "id" | "prefix" | "doi" | "name";
+  others: { id: string; name: string; dois: number }[];
+}
+
+export interface JournalProfileOutput {
+  journal: JournalOutput;
+  dois_backfile: number;
+  by_year: CountValue[];
+  coverage: { current: CoverageOutput; backfile: CoverageOutput };
+  notices: NoticeCounts;
+  found_by: "issn" | "name";
+  others: { title: string; issn: string | null; dois: number }[];
+}

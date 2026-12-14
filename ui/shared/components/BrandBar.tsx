@@ -13,6 +13,13 @@ const CATEGORY_OF_TOOL: Record<string, { category: Category; label: string }> = 
   crossref_format_citations: { category: "topics", label: "Citations" },
   crossref_export_ris: { category: "works", label: "Export" },
   crossref_export_bibtex: { category: "works", label: "Export" },
+  crossref_check_references: { category: "funders", label: "Reference check" },
+  crossref_check_retractions: { category: "funders", label: "Retraction check" },
+  crossref_related_works: { category: "works", label: "Related works" },
+  crossref_count_works: { category: "topics", label: "Counts" },
+  crossref_get_funder: { category: "institutions", label: "Funder" },
+  crossref_get_publisher: { category: "institutions", label: "Publisher" },
+  crossref_get_journal: { category: "sources", label: "Journal" },
 };
 
 /** The kind of thing a tool's view shows, and its colour group. */

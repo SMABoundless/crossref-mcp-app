@@ -10,6 +10,7 @@ const UI_DIR = path.join(import.meta.dirname, "..", "..", "ui");
 export const UI_FILES = [
   "search", "title-search", "author-search", "journal-works", "doi-lookup", "references",
   "journal-search", "funder-search", "format-citations", "export-ris", "export-bibtex",
+  "check-references", "check-retractions", "related-works", "count-works", "get-funder", "get-publisher", "get-journal",
 ];
 
 export function registerAllUiResources(server: McpServer): void {

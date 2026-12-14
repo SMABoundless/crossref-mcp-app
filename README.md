@@ -9,6 +9,9 @@ This is an unofficial app. It is not affiliated with or endorsed by Crossref. Cr
 - **The publisher's own record.** Crossref holds what the publisher registered with the DOI: exact titles, volume, issue and pages, ISSNs and ISBNs, author ORCID iDs and affiliations, licences, and links between versions such as a preprint and its published article.
 - **Retractions, expressions of concern and corrections**, from the publishers' notices and, since 2023, from the Retraction Watch database, so a retraction is recorded even when the publisher deposited no notice. Every list, record, reference list and export file in this app marks them.
 - **Reference lists** as the publisher deposited them. The app checks the DOIs in a reference list for retractions too, so a retracted source cited by a paper shows up.
+- **A check of your own reference list.** Paste citations, DOIs, BibTeX or RIS, and each reference is matched to the publisher's record: wrong years, journals, volumes, pages, authors and DOIs are named, retractions flagged, and corrected BibTeX given back under your own keys.
+- **Links between works** that publishers deposit: preprints and the articles they became, peer reviews, notices, datasets and supplements.
+- **Counts and profiles.** How many works match a search, by year, type, publisher, journal, funder, licence or notice; and profiles of a funder, publisher or journal, with how fully its records carry references, abstracts, ORCID iDs, affiliations and funding.
 - **Funders and grant numbers**, from the Funder Registry.
 - **Citations in any of about 2,700 styles**, formatted by doi.org from the registered record.
 - **Every DOI, not only Crossref's.** A DOI registered with DataCite or another agency is named as such, with the record that agency gives.
@@ -28,8 +31,28 @@ This is an unofficial app. It is not affiliated with or endorsed by Crossref. Cr
 | `crossref_format_citations` | Format up to 25 DOIs as citations in a CSL style (APA by default) and locale; an unknown style name gets suggestions |
 | `crossref_export_ris` | Export works as RIS, named by DOI or the most recent results |
 | `crossref_export_bibtex` | Export works as BibTeX, with keys that do not clash with ones you already use |
+| `crossref_check_references` | Check up to 50 references (citations, DOIs, BibTeX or RIS) against Crossref: each is found, found with errors, not found or cannot be verified, with retractions flagged and corrected BibTeX |
+| `crossref_check_retractions` | Check up to 500 DOIs, given as a list or picked out of text, for retractions, expressions of concern and corrections |
+| `crossref_related_works` | A work's preprints, published versions, reviews, notices, datasets and supplements, from its own record and from the records that point at it |
+| `crossref_count_works` | Count the works a search finds, or all of Crossref, by year, type, publisher, journal, funder, licence, affiliation, subject, ROR ID, ORCID iD, notice or relation |
+| `crossref_get_funder` | A funder's profile, by ID or name: its works by year, type and journal, its parent and sub-organisations, its latest works; or the works for one award number |
+| `crossref_get_publisher` | A publisher's profile, by member ID, DOI prefix, DOI or name: DOIs by year and type, how complete its records are, and the notices it has deposited |
+| `crossref_get_journal` | A journal's profile, by ISSN or name: DOIs by year, how complete its records are, and the notices it has published |
 
-The first ten have the names and arguments of the tools in the Python [crossref-mcp-server](https://github.com/SMABoundless/crossref-mcp-server), so prompts and settings written for it keep working. `crossref_format_citations` is new.
+The first ten have the names and arguments of the tools in the Python [crossref-mcp-server](https://github.com/SMABoundless/crossref-mcp-server), so prompts and settings written for it keep working. The other eight are new.
+
+### Checking references
+
+Each reference is looked up by its DOI when it has one, and otherwise by searching Crossref with the whole citation. A match is accepted only when the title agrees and the authors or year agree too, so a DOI pasted beside the wrong citation is reported as belonging to another work. Then each field the reference gives is compared with Crossref's record:
+
+| Verdict | Meaning |
+|---|---|
+| Found | Crossref holds the work, and the reference agrees with its record |
+| Found with errors | Crossref holds the work, but the reference gets something wrong; each difference is named, e.g. "The year is 2019; Crossref has 2020" |
+| Not found | No Crossref record matches. This does not prove a reference is invented: books, reports, web pages and many smaller publishers' works are not in Crossref. The nearest record is shown when one came close |
+| Cannot verify | The DOI is registered with another agency such as DataCite, or the reference has too little to search on |
+
+Journal abbreviations (*Proc Natl Acad Sci*), accented and prefixed surnames (*van der Berg*), page ranges written short (*436-44*) and a year given as print, online or issue date are all accepted.
 
 ### What Crossref does not have
 
@@ -50,6 +73,11 @@ The first ten have the names and arguments of the tools in the Python [crossref-
 | Funders | `crossref_funder_search` | See a funder's other names and the funder it replaced, open the works it funded in place |
 | Citations | `crossref_format_citations` | Pick another style, follow a suggestion for a misspelt style, copy one citation or all |
 | Export | the two export tools | Download the file or copy its text |
+| Reference check | `crossref_check_references` | Show only the references that need a look, or one verdict; see each problem beside Crossref's value; copy one corrected BibTeX entry or download them all; tick matched works and export them |
+| Retraction check | `crossref_check_retractions` | Show works with a notice, without one, or not in Crossref; export them |
+| Related works | `crossref_related_works` | See each related work grouped by kind, with who records the link: this work, the other work, or both |
+| Counts | `crossref_count_works` | Read counts as columns by year and bars for the rest; press a year to list its works, most cited first |
+| Funder, Publisher, Journal | the three profile tools | See works or DOIs by year (the last 40 years, or every year), how complete the records are now and before, the notices deposited; open the latest works or retraction notices in place |
 
 Views arrive folded to one labelled line, so a conversation with many results stays readable; press a line to open it. Nothing is fetched in the background: a view asks Crossref for more only when you press something. A count with a small arrow beside it is a button. The views carry no Crossref logo, and say "Unofficial app" in their header.
 
@@ -167,7 +195,7 @@ The contact address in `CROSSREF_MAILTO` and the Metadata Plus token are sent on
 ```bash
 npm test             # offline: unit tests, and end-to-end tests with Crossref and doi.org replaced by canned replies
 npm run build        # type-checks the views against the server's output types, then builds everything
-npm run test:live    # six checks against the real Crossref and doi.org; needs the network
+npm run test:live    # ten checks against the real Crossref and doi.org; needs the network
 npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
 ```
 
@@ -177,7 +205,7 @@ The preview pages check layout and colour only. Links, the clipboard, downloads 
 
 ### Layout
 
-- `server/tools/` holds the tools; `server/services/` the Crossref client, the record shaping, the work store, the search, citation and registration-agency services, and the RIS and BibTeX writers; `server/output-types.ts` the structured data each tool returns.
+- `server/tools/` holds the tools; `server/services/` the Crossref client, the record shaping, the work store, the search, citation and registration-agency services, the RIS and BibTeX writers, the reference reader and checker, relations, counts and profiles; `server/output-types.ts` the structured data each tool returns.
 - `ui/` holds one page per tool and `ui/shared/` the components and styles. Each view is built into a single self-contained HTML file with fonts inlined, because views run in a sandboxed frame with no network.
 - The look is a house style shared with sibling apps. An app sets only `--app-accent` and `--app-accent-soft` at the top of `ui/shared/styles/base.css`; this one uses green.
 
@@ -190,3 +218,6 @@ The preview pages check layout and colour only. Links, the clipboard, downloads 
 - Funder search gives no count of works funded.
 - doi.org answers an unknown style name with HTTP 406, and an unknown DOI with an HTML page.
 - Some styles format a record with no editors as "edited by ,"; the server removes the empty phrase.
+- A relation is often recorded on one side only. The server also asks which records point at the work (the `relation.object` filter, which is case-sensitive, so the DOI is tried as held, in lower case and in upper case).
+- Notice types come misspelt as well as spelt right ("retration"); counts merge them. Licences at `http` and `https` addresses are counted as one.
+- A funder's "descendant work count" includes its own works.

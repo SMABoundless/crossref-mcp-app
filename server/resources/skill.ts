@@ -8,6 +8,8 @@ export const SKILL_URI = "skill://crossref-guide/SKILL.md";
 export const INSTRUCTIONS = `Crossref holds the metadata publishers deposit for 180 million+ DOIs: bibliographic detail, authors with ORCID iDs, funders and grant numbers, licences, reference lists, and retractions and corrections (with Retraction Watch's data). Its abstracts are patchy and it does not list citing works.
 Find works: crossref_search (bibliographic= matches a whole citation; funder= takes an ID from crossref_funder_search), crossref_title_search, crossref_author_search, crossref_journal_works (ISSN from crossref_journal_search).
 One work: crossref_doi_lookup (follows retired DOIs; names the agency for DataCite and other DOIs). Its references, each checked for retractions: crossref_references.
+Check: crossref_check_references (any reference list, .bib or .ris: found, found with errors named field by field, not found, or cannot verify; corrected BibTeX), crossref_check_retractions (many DOIs at once).
+Explore: crossref_related_works (preprint and published versions, reviews, notices), crossref_count_works (counts by year, type, journal, funder, licence… for any search), crossref_get_funder (with award= for one grant), crossref_get_publisher, crossref_get_journal (metadata coverage, notices).
 Citations and files: crossref_format_citations (any CSL style), crossref_export_ris, crossref_export_bibtex (the last results, or DOIs named).
 Mention any retraction or expression of concern a result carries. The fuller guide is the resource ${SKILL_URI}.`;
 
@@ -34,6 +36,12 @@ Crossref is the DOI registration agency for most journals, books and conference 
 | An author's works | crossref_author_search; check ORCID iDs, as names are matched as words |
 | Everything about one DOI | crossref_doi_lookup |
 | Check a paper's bibliography for retracted sources | crossref_references (check_status is on by default) |
+| Check a reference list someone wrote (invented or garbled references, wrong details) | crossref_check_references, with the list, .bib or .ris pasted as text |
+| Check many DOIs for retractions | crossref_check_retractions |
+| A preprint's published version, or the other way round; peer reviews; corrections | crossref_related_works |
+| How many works, by year, type, journal, funder, licence | crossref_count_works with the same arguments as crossref_search |
+| What came out of a grant | crossref_get_funder with award |
+| How complete a publisher's or journal's metadata is | crossref_get_publisher, crossref_get_journal |
 | A journal's recent or most-cited works | crossref_journal_search for the ISSN, then crossref_journal_works |
 | Works a funder paid for | crossref_funder_search for the ID, then crossref_search with funder |
 | Works on a grant | crossref_search with award_number (and funder) |
@@ -61,6 +69,17 @@ Every work in every list carries its updates: retraction, expression of concern,
 
 - Results come a page at a time; the reply gives the offset for the next page. Offsets stop at 10,000: narrow the search to go further.
 - Crossref allows about one search a second (three with CROSSREF_MAILTO set). The app spaces its requests to suit, so a long reference check can take several seconds.
+
+## Checking references
+
+crossref_check_references gives each reference a verdict. **found**: Crossref has the work and the reference agrees. **found with errors**: the work exists but the reference gets something wrong, and each error is named (a DOI that belongs to another work, the title, first author, year, journal, volume, issue or pages); report these as corrections. **not found**: nothing matches closely enough; this does not prove the reference is invented, as books, reports, web pages and many smaller publishers' works are not in Crossref, so suggest checking those elsewhere (OpenAlex, a library catalogue). **cannot verify**: too little to search on, or a DOI another agency registered. Retracted matches are flagged. Each match comes with a BibTeX entry from Crossref's record, keeping a BibTeX reference's key.
+
+A free-text citation's fields are read by guesswork, so for it only the DOI, title, first author, year and a page range are compared; BibTeX and RIS records are compared field by field.
+
+## Counting and profiles
+
+- crossref_count_works counts along up to six dimensions in one request. Subjects are the journal's, not the work's. Affiliations are as publishers wrote them, so one institution appears under several spellings; ror counts by ROR ID instead, where publishers recorded one.
+- The coverage figures in crossref_get_publisher and crossref_get_journal say what share of records carry each kind of metadata. Low coverage explains thin results: a publisher that deposits no abstracts or references will not show them in any tool.
 
 ## Exports
 

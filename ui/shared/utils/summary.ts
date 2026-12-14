@@ -4,7 +4,9 @@
 // Every function here is pure, so the labels can be tested without a browser.
 
 import type {
-  DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderSearchOutput, JournalSearchOutput, OffsetPage, ReferencesOutput, SearchOutput, WorkOutput,
+  CheckReferencesOutput, CheckRetractionsOutput, CountWorksOutput, DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderProfileOutput,
+  FunderSearchOutput, JournalProfileOutput, JournalSearchOutput, NoticeCounts, OffsetPage, PublisherProfileOutput, ReferencesOutput,
+  RelatedWorksOutput, SearchOutput, WorkOutput,
 } from "../../../server/output-types";
 
 export interface SummaryAlert {
@@ -101,6 +103,66 @@ const exportSummary = on<ExportOutput>((d) => ({
   ],
 }));
 
+/** Retractions and concerns counted, as alerts */
+function levelAlerts(retracted: number, concern: number, what = ""): SummaryAlert[] {
+  return [
+    ...(retracted > 0 ? [{ tone: "bad", text: `${num(retracted)}${what} retracted` } as SummaryAlert] : []),
+    ...(concern > 0 ? [{ tone: "warn", text: `${num(concern)} under concern` } as SummaryAlert] : []),
+  ];
+}
+
+const noticeFact = (n: NoticeCounts, verb: string): string | null =>
+  n.retracted > 0 ? `${num(n.retracted)} retraction${n.retracted === 1 ? "" : "s"} ${verb}` : null;
+
+function checkReferences(d: CheckReferencesOutput): ViewSummary {
+  const c = d.counts;
+  return {
+    title: `Reference check: ${count(d.references.length, "reference")}`,
+    facts: present([`${num(c.found)} found`, c.unverifiable > 0 ? `${num(c.unverifiable)} cannot verify` : null]),
+    alerts: [
+      ...(c.not_found > 0 ? [{ tone: "bad", text: `${num(c.not_found)} not found` } as SummaryAlert] : []),
+      ...(c.found_with_errors > 0 ? [{ tone: "warn", text: `${num(c.found_with_errors)} with errors` } as SummaryAlert] : []),
+      ...levelAlerts(d.flagged.retracted, d.flagged.concern),
+    ],
+  };
+}
+
+function checkRetractions(d: CheckRetractionsOutput): ViewSummary {
+  const c = d.counts;
+  return {
+    title: `Retraction check: ${count(d.checked, "DOI")}`,
+    facts: present([
+      c.retracted + c.concern === 0 && d.works.length > 0 ? "none retracted" : null,
+      c.corrected > 0 ? `${num(c.corrected)} corrected` : null,
+      `${num(c.none)} with no notice`,
+    ]),
+    alerts: [...levelAlerts(c.retracted, c.concern), ...missing(d.not_found).map((a) => ({ ...a, text: `${num(d.not_found.length)} not in Crossref` }))],
+  };
+}
+
+function related(d: RelatedWorksOutput): ViewSummary {
+  const groups = d.groups.filter((g) => g.type !== "updated-by" && g.type !== "update-to");
+  const notices = d.groups.find((g) => g.type === "updated-by");
+  return {
+    title: `Related to: ${quote(shorten(d.work.title, 60))}`,
+    facts: d.groups.length > 0 ? present([count(d.total, "related item"), groups[0] ? groups.slice(0, 2).map((g) => g.label.toLowerCase()).join(", ") : null]) : [],
+    alerts: [
+      ...(d.groups.length === 0 ? [{ tone: "warn", text: "Nothing related recorded" } as SummaryAlert] : []),
+      ...(d.work.status && STATUS_ALERT[d.work.status] ? [STATUS_ALERT[d.work.status]] : []),
+      ...(notices && !d.work.status ? [{ tone: "warn", text: `${num(notices.items.length)} notice${notices.items.length === 1 ? "" : "s"}` } as SummaryAlert] : []),
+    ],
+  };
+}
+
+function counts(d: CountWorksOutput): ViewSummary {
+  const scope = [d.query, ...d.filters].filter(Boolean).join(" · ");
+  return {
+    title: `Counts: ${scope ? shorten(scope) : "all of Crossref"}`,
+    facts: present([count(d.total, "work"), `by ${d.groups.map((g) => g.dimension).join(", ")}`]),
+    alerts: d.total === 0 ? [NOTHING] : [],
+  };
+}
+
 const SUMMARIES: Record<string, (data: unknown, args: Args) => ViewSummary> = {
   crossref_search: on<SearchOutput>(search),
   crossref_title_search: on<SearchOutput>(search),
@@ -144,6 +206,25 @@ const SUMMARIES: Record<string, (data: unknown, args: Args) => ViewSummary> = {
   }),
   crossref_export_ris: exportSummary,
   crossref_export_bibtex: exportSummary,
+  crossref_check_references: on<CheckReferencesOutput>(checkReferences),
+  crossref_check_retractions: on<CheckRetractionsOutput>(checkRetractions),
+  crossref_related_works: on<RelatedWorksOutput>(related),
+  crossref_count_works: on<CountWorksOutput>(counts),
+  crossref_get_funder: on<FunderProfileOutput>((d) => ({
+    title: `Funder: ${shorten(d.funder.name, 60)}`,
+    facts: present([d.award ? `award ${d.award}: ${count(d.total, "work")}` : count(d.work_count, "work"), d.funder.location]),
+    alerts: d.funder.replaced_by.length > 0 ? [{ tone: "warn", text: "Replaced" }] : [],
+  })),
+  crossref_get_publisher: on<PublisherProfileOutput>((d) => ({
+    title: `Publisher: ${shorten(d.name, 60)}`,
+    facts: present([count(d.dois_total, "DOI"), `member ${d.id}`, noticeFact(d.notices, "deposited")]),
+    alerts: [],
+  })),
+  crossref_get_journal: on<JournalProfileOutput>((d) => ({
+    title: `Journal: ${shorten(d.journal.title, 60)}`,
+    facts: present([d.journal.publisher ? shorten(d.journal.publisher, 40) : null, count(d.journal.dois_total, "DOI"), noticeFact(d.notices, "published")]),
+    alerts: [],
+  })),
 };
 
 /** The label for a tool's result. A tool with no entry gets a plain one, so a new view is never left blank. */

@@ -11,7 +11,7 @@ import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result
 import { runSearch, type WorkQuery } from "../services/search.js";
 import { fetchWork, remember } from "../services/store.js";
 import { toWorkDetail } from "../services/works.js";
-import { CountSchema, DoiSchema, OffsetSchema, SortSchema, listFilters } from "./schemas.js";
+import { CountSchema, DoiSchema, OffsetSchema, SortSchema, listFilters, searchFields, type SearchFields } from "./schemas.js";
 
 const LIST_RETURNS = `Returns: one page of works, each with title, authors, year, journal or book, volume, issue and pages, type, DOI, how many Crossref works cite it, its abstract where the publisher deposited one, an open licence where there is one, and any retraction, expression of concern or correction Crossref records (from the publisher or Retraction Watch). The reply says the offset of the next page.`;
 
@@ -23,6 +23,22 @@ function funderFilter(value: string | undefined): { id?: string; error?: string 
   if (!value) return {};
   const id = funderId(value);
   return id ? { id } : { error: `"${value}" is not a Funder Registry ID. Find the funder's ID with crossref_funder_search, then pass it here (e.g. 100000001 for the US National Science Foundation).` };
+}
+
+/** The search fields, checked: a funder ID and an ISSN put in the form Crossref takes, or an error when there is nothing to search with or a value cannot be used. */
+export function searchArgs(args: SearchFields): { query: SearchFields; error?: undefined } | { error: string; query?: undefined } {
+  const words = [args.query, args.title, args.author, args.container_title, args.bibliographic, args.affiliation].some(Boolean);
+  const filtered = [args.year_from, args.year_to, args.work_type, args.has_abstract, args.has_references, args.has_orcid, args.has_licence, args.funder, args.award_number, args.issn, args.filter].some(v => v != null && v !== false && v !== "");
+  if (!words && !filtered) return { error: "Give some words to search for (query, title, author…) or a filter." };
+  const funder = funderFilter(args.funder);
+  if (funder.error) return { error: funder.error };
+  let issn: string | undefined;
+  if (args.issn) {
+    const n = normalizeIssn(args.issn);
+    if (!n) return { error: `"${args.issn}" is not an ISSN (it looks like 0028-0836).` };
+    issn = n;
+  }
+  return { query: { ...args, funder: funder.id, issn } };
 }
 
 export function registerWorkTools(server: McpServer): void {
@@ -48,21 +64,7 @@ At least one of the words or filters is needed.
 
 ${LIST_RETURNS}`,
     inputSchema: z.object({
-      query: z.string().trim().max(1000).optional().describe("Words matched anywhere in the record"),
-      title: z.string().trim().max(500).optional().describe("Words matched in the title"),
-      author: z.string().trim().max(300).optional().describe("Words matched in author names"),
-      container_title: z.string().trim().max(300).optional().describe("Words matched in the journal, book or proceedings title"),
-      bibliographic: z.string().trim().max(2000).optional().describe("A whole or partial citation"),
-      affiliation: z.string().trim().max(300).optional().describe("Words matched in author affiliations"),
-      ...listFilters,
-      has_abstract: z.boolean().optional().describe("Only works with an abstract"),
-      has_references: z.boolean().optional().describe("Only works whose reference list was deposited"),
-      has_orcid: z.boolean().optional().describe("Only works with at least one author ORCID iD"),
-      has_licence: z.boolean().optional().describe("Only works with a licence recorded"),
-      funder: z.string().trim().max(100).optional().describe("A Funder Registry ID, e.g. 100000001"),
-      award_number: z.string().trim().max(100).optional().describe("A grant or award number"),
-      issn: z.string().trim().max(20).optional().describe("Only works in the journal with this ISSN"),
-      filter: z.string().trim().max(1000).optional().describe('Other Crossref filters, e.g. "update-type:retraction"'),
+      ...searchFields,
       sort: SortSchema("relevance"),
       count: CountSchema(25),
       offset: OffsetSchema,
@@ -71,18 +73,9 @@ ${LIST_RETURNS}`,
     _meta: { ui: { resourceUri: "ui://crossref/search.html" } },
   }, async args => {
     try {
-      const words = [args.query, args.title, args.author, args.container_title, args.bibliographic, args.affiliation].some(Boolean);
-      const filtered = [args.year_from, args.year_to, args.work_type, args.has_abstract, args.has_references, args.has_orcid, args.has_licence, args.funder, args.award_number, args.issn, args.filter].some(v => v != null && v !== false && v !== "");
-      if (!words && !filtered) return toolError(new Error("Give some words to search for (query, title, author…) or a filter."));
-      const funder = funderFilter(args.funder);
-      if (funder.error) return toolError(new Error(funder.error));
-      let issn: string | undefined;
-      if (args.issn) {
-        const n = normalizeIssn(args.issn);
-        if (!n) return toolError(new Error(`"${args.issn}" is not an ISSN (it looks like 0028-0836).`));
-        issn = n;
-      }
-      const { output, text } = await runSearch({ ...args, funder: funder.id, issn }, "Search");
+      const prepared = searchArgs(args);
+      if (prepared.error) return toolError(new Error(prepared.error));
+      const { output, text } = await runSearch({ ...args, ...prepared.query }, "Search");
       return toolResult(text, output);
     } catch (error) {
       return toolError(error);
