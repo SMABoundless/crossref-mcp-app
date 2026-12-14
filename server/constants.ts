@@ -108,3 +108,15 @@ export const COMMON_STYLES: { id: string; label: string }[] = [
   { id: "american-sociological-association", label: "ASA" },
   { id: "american-political-science-association", label: "APSA" },
 ];
+
+// ---------- Phase 3: citing works, from OpenCitations ----------
+export const OPENCITATIONS_URL = "https://api.opencitations.net/index/v2";
+/** A long list (70,000 citations is 26 MB) takes a few seconds; allow for a slow day */
+export const OPENCITATIONS_TIMEOUT_MS = 120_000;
+/** Its server sometimes closes a reply partway through, so a broken one is asked for again */
+export const OPENCITATIONS_TRIES = 4;
+/** Citation lists kept in memory, so paging does not fetch a list again */
+export const CITING_CACHE_SIZE = 8;
+export const CITING_CACHE_MS = 60 * 60 * 1000;
+export const CITING_DEFAULT_ROWS = 25;
+export const CITING_MAX_ROWS = 100;

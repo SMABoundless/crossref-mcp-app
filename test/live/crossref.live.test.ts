@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { createServer } from "../../server/create-server.js";
 import type {
-  CheckReferencesOutput, CheckRetractionsOutput, CountWorksOutput, DoiLookupOutput, FormatCitationsOutput, FunderProfileOutput, FunderSearchOutput,
+  CheckReferencesOutput, CheckRetractionsOutput, CitingWorksOutput, CountWorksOutput, DoiLookupOutput, FormatCitationsOutput, FunderProfileOutput, FunderSearchOutput,
   JournalProfileOutput, JournalSearchOutput, PublisherProfileOutput, ReferencesOutput, RelatedWorksOutput, SearchOutput,
 } from "../../server/output-types.js";
 
@@ -105,4 +105,15 @@ test("counts, a funder, a publisher and a journal", async () => {
   const j = await call<JournalProfileOutput>("crossref_get_journal", { journal: "0028-0836" });
   assert.equal(j.journal.title, "Nature");
   assert.ok(j.by_year.length > 100);
+});
+
+test("a retracted paper's citing works come from OpenCitations, split around its retraction", async () => {
+  const d = await call<CitingWorksOutput>("crossref_citing_works", { doi: "10.1016/S0140-6736(97)11096-0", period: "after", rows: 10 });
+  assert.ok(d.total > 1500, `${d.total} citing works`);
+  assert.equal(d.notice?.level, "retracted");
+  assert.ok(d.notice!.date.startsWith("2010"));
+  assert.ok(d.notice!.after > 500 && d.notice!.before > 300);
+  assert.equal(d.citing.length, 10);
+  assert.ok(d.citing.every(c => c.period === "after"));
+  assert.ok(d.citing.filter(c => c.work).length >= 5, "most of the page has Crossref records");
 });

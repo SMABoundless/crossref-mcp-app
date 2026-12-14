@@ -20,6 +20,7 @@ const CATEGORY_OF_TOOL: Record<string, { category: Category; label: string }> = 
   crossref_get_funder: { category: "institutions", label: "Funder" },
   crossref_get_publisher: { category: "institutions", label: "Publisher" },
   crossref_get_journal: { category: "sources", label: "Journal" },
+  crossref_citing_works: { category: "funders", label: "Citing works" },
 };
 
 /** The kind of thing a tool's view shows, and its colour group. */

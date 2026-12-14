@@ -12,7 +12,7 @@ const TOOLS = [
   "crossref_search", "crossref_title_search", "crossref_author_search", "crossref_journal_works", "crossref_doi_lookup", "crossref_references",
   "crossref_journal_search", "crossref_funder_search", "crossref_format_citations", "crossref_export_ris", "crossref_export_bibtex",
   "crossref_check_references", "crossref_check_retractions", "crossref_related_works", "crossref_count_works",
-  "crossref_get_funder", "crossref_get_publisher", "crossref_get_journal",
+  "crossref_get_funder", "crossref_get_publisher", "crossref_get_journal", "crossref_citing_works",
 ];
 
 async function run(routes: Route[], body: (h: Awaited<ReturnType<typeof startHarness>>) => Promise<void>): Promise<void> {
@@ -25,7 +25,7 @@ async function run(routes: Route[], body: (h: Awaited<ReturnType<typeof startHar
   }
 }
 
-test("the eighteen tools are listed, read-only, described, each with its own view; the guide is a resource", async () => {
+test("the nineteen tools are listed, read-only, described, each with its own view; the guide is a resource", async () => {
   await run([], async ({ client }) => {
     const { tools } = await client.listTools();
     assert.deepEqual(tools.map(t => t.name).sort(), [...TOOLS].sort());

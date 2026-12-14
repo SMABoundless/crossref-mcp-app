@@ -10,6 +10,7 @@ import { createServer } from "../../server/create-server.js";
 import { resetStyles } from "../../server/services/citations.js";
 import { resetLimits, throttle } from "../../server/services/client.js";
 import { clearStore } from "../../server/services/store.js";
+import { clearCitations } from "../../server/services/opencitations.js";
 
 export interface Call {
   method: string;
@@ -49,6 +50,7 @@ export async function startHarness(routes: Route[]): Promise<Harness> {
   Object.assign(throttle, { scale: 0 });
   resetLimits();
   clearStore();
+  clearCitations();
   resetStyles();
 
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -180,4 +182,22 @@ export function work(n: number, overrides: Record<string, unknown> = {}): Record
 /** A retraction recorded against a work, as `updated-by` carries it. */
 export function retraction(notice: string, source = "publisher", date: [number, number, number] = [2023, 5, 1]) {
   return { DOI: notice, type: "retraction", label: "Retraction", source, updated: { "date-parts": [date] } };
+}
+
+/** Matches OpenCitations' list of the works citing one DOI. */
+export function openCitations(doi: string): Route["match"] {
+  return call => call.url.hostname === "api.opencitations.net" && decodeURIComponent(call.url.pathname) === `/index/v2/citations/doi:${doi.toLowerCase()}`;
+}
+
+/** OpenCitations' reply: one row per citing work, given as [DOI or other id, publication date, shares an author]. */
+export function citationRows(cited: string, rows: [string, string, boolean?][]): unknown[] {
+  return rows.map(([id, creation, self], i) => ({
+    oci: `0601${i}-0602`,
+    citing: `omid:br/0601${i} ${id.startsWith("10.") ? `doi:${id.toLowerCase()}` : id} openalex:W${i}`,
+    cited: `omid:br/0602 doi:${cited.toLowerCase()}`,
+    creation,
+    timespan: "P1Y",
+    journal_sc: "no",
+    author_sc: self ? "yes" : "no",
+  }));
 }
