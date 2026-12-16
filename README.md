@@ -213,10 +213,11 @@ The contact address in `CROSSREF_MAILTO` and the Metadata Plus token are sent on
 ## Development
 
 ```bash
-npm test             # offline: unit tests, and end-to-end tests with Crossref, doi.org and OpenCitations replaced by canned replies
-npm run build        # type-checks the views against the server's output types, then builds everything
-npm run test:live    # eleven checks against the real Crossref, doi.org and OpenCitations; needs the network
-npm run preview      # writes dist/preview/*.html: each view with made-up data, to open in a browser
+npm test                # offline: unit tests, and end-to-end tests with Crossref, doi.org and OpenCitations replaced by canned replies
+npm run typecheck:test  # type-checks the tests and scripts, which neither npm test nor the build does
+npm run build           # type-checks the views against the server's output types, then builds everything
+npm run test:live       # eleven checks against the real Crossref, doi.org and OpenCitations; needs the network
+npm run preview         # writes dist/preview/*.html: each view with made-up data, to open in a browser
 ```
 
 `test/contrast.test.ts` checks every text and background colour pairing in both themes against WCAG AA.
