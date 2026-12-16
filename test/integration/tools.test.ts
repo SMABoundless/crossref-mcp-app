@@ -41,7 +41,20 @@ test("the nineteen tools are listed, read-only, described, each with its own vie
     assert.ok(resources.some(r => r.uri === SKILL_URI));
     const guide = await client.readResource({ uri: SKILL_URI });
     assert.match((guide.contents[0] as { text: string }).text, /^---\nname: crossref-guide/);
-    assert.match(client.getInstructions() ?? "", /crossref_doi_lookup/);
+  });
+});
+
+test("the server introduces itself: every tool is named in its instructions", async () => {
+  await run([], async ({ client }) => {
+    const instructions = client.getInstructions() ?? "";
+    const { tools } = await client.listTools();
+    for (const t of tools) {
+      // A whole name, so that crossref_search does not pass for another tool that starts the same way
+      assert.match(instructions, new RegExp(`\\b${t.name}\\b(?!_)`), `${t.name} is in the instructions`);
+    }
+    assert.ok(instructions.includes(SKILL_URI), "the instructions point at the fuller guide");
+    // Short, because every conversation carries it
+    assert.ok(instructions.length < 2000, `${instructions.length} characters`);
   });
 });
 
