@@ -2,6 +2,15 @@
   "name": "crossref-mcp-app",
   "version": "0.1.0",
   "description": "Crossref MCP App: look up DOIs, search Crossref, see retractions and corrections, read reference lists, format citations and export them, with interactive views",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SMABoundless/crossref-mcp-app.git"
+  },
+  "homepage": "https://github.com/SMABoundless/crossref-mcp-app#readme",
+  "bugs": {
+    "url": "https://github.com/SMABoundless/crossref-mcp-app/issues"
+  },
   "type": "module",
   "main": "dist/server/index.js",
   "bin": {
@@ -28,7 +37,6 @@
     "citations",
     "retractions"
   ],
-  "license": "MIT",
   "engines": {
     "node": ">=22"
   },

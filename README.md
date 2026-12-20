@@ -254,3 +254,7 @@ Snowballing (following references and citations outward to find more works) was 
 - A relation is often recorded on one side only. The server also asks which records point at the work (the `relation.object` filter, which is case-sensitive, so the DOI is tried as held, in lower case and in upper case).
 - Notice types come misspelt as well as spelt right ("retration"); counts merge them. Licences at `http` and `https` addresses are counted as one.
 - A funder's "descendant work count" includes its own works.
+
+## License
+
+MIT; see [LICENSE](LICENSE). The bundled fonts (Fraunces, Inter, JetBrains Mono) are under the SIL Open Font License; see `ui/shared/fonts/`.
