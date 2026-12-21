@@ -1,0 +1,32 @@
+# Describes the Crossref MCP App for GitHub's "Cite this repository" and for
+# Zenodo. Keep `version` in step with package.json, and add `doi:` once
+# Zenodo has minted one.
+cff-version: 1.2.0
+message: "If this app helped your research, please cite it as below."
+type: software
+title: Crossref MCP App
+version: "0.8.0"
+authors:
+  - family-names: Adams
+    given-names: Steven M.
+    affiliation: Northwestern University Libraries
+    orcid: "https://orcid.org/0000-0001-6443-7699"
+repository-code: "https://github.com/SMABoundless/crossref-mcp-app"
+license: MIT
+abstract: >-
+  An MCP server for Crossref, the registry of the metadata publishers deposit
+  for their DOIs, with interactive views for hosts that support MCP Apps. It
+  looks up and searches DOI records, flags retractions, expressions of concern
+  and corrections, reads deposited reference lists, checks a user's own
+  reference list against publisher records, lists citing works from
+  OpenCitations, and exports records as RIS or BibTeX.
+keywords:
+  - Crossref
+  - DOI
+  - retractions
+  - reference checking
+  - citation export
+  - scholarly metadata
+  - libraries
+  - Model Context Protocol
+  - MCP Apps
