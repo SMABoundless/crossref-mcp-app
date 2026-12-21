@@ -1,5 +1,7 @@
 # Crossref MCP App
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25474345.svg)](https://doi.org/10.5281/zenodo.25474345)
+
 An MCP server for [Crossref](https://www.crossref.org/), the registry of the metadata publishers deposit for more than 180 million DOIs, with interactive views for hosts that support [MCP Apps](https://modelcontextprotocol.io).
 
 This is an unofficial app. It is not affiliated with or endorsed by Crossref. Crossref does not publish an MCP server of its own.
@@ -254,6 +256,10 @@ Snowballing (following references and citations outward to find more works) was 
 - A relation is often recorded on one side only. The server also asks which records point at the work (the `relation.object` filter, which is case-sensitive, so the DOI is tried as held, in lower case and in upper case).
 - Notice types come misspelt as well as spelt right ("retration"); counts merge them. Licences at `http` and `https` addresses are counted as one.
 - A funder's "descendant work count" includes its own works.
+
+## Citing
+
+To cite the app, use the DOI [10.5281/zenodo.25474345](https://doi.org/10.5281/zenodo.25474345), which always resolves to the latest release; each release on [Zenodo](https://doi.org/10.5281/zenodo.25474345) also has a DOI of its own. GitHub's "Cite this repository" button gives the same record from [CITATION.cff](CITATION.cff).
 
 ## License
 
