@@ -1,6 +1,6 @@
 {
   "name": "crossref-mcp-app",
-  "version": "0.1.0",
+  "version": "0.8.0",
   "description": "Crossref MCP App: look up DOIs, search Crossref, see retractions and corrections, read reference lists, format citations and export them, with interactive views",
   "license": "MIT",
   "repository": {

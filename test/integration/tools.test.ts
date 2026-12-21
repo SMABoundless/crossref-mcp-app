@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DoiLookupOutput, ExportOutput, FormatCitationsOutput, FunderSearchOutput, JournalSearchOutput, ReferencesOutput, SearchOutput } from "../../server/output-types.js";
+import { SERVER_VERSION } from "../../server/constants.js";
 import { UI_FILES } from "../../server/resources/ui-resources.js";
 import { SKILL_URI } from "../../server/resources/skill.js";
 import { spacingFor, throttle } from "../../server/services/client.js";
@@ -347,7 +348,7 @@ test("requests carry the contact address, are spaced by the limit Crossref state
       const r = await client.callTool({ name: "crossref_search", arguments: { query: "x" } });
       assert.notEqual(r.isError, true);
       assert.equal(calls.length, 2, "one refusal, one retry");
-      assert.match(calls[0].headers["User-Agent"], /^crossref-mcp-app\/0\.1\.0 \(https:\/\/github\.com\/SMABoundless\/crossref-mcp-app; mailto:someone@example\.org\)$/);
+      assert.equal(calls[0].headers["User-Agent"], `crossref-mcp-app/${SERVER_VERSION} (https://github.com/SMABoundless/crossref-mcp-app; mailto:someone@example.org)`);
       // The gap learned is what Crossref said, three a second, with a tenth more for safety
       const scale = throttle.scale;
       throttle.scale = 1;
