@@ -201,7 +201,7 @@ A tool's reply has two halves: text for the model to read, and data for the view
 
 ### What the server keeps
 
-Nothing is written to disk. While it runs, the server holds in memory the last list of results (for "export those"), up to 2,000 works it has shown (so works ticked on several pages can be exported without asking again), the list of citation style names, and the citing-works lists of the last eight works asked about, for an hour, so paging does not fetch a long list again. All are gone when the server stops.
+Nothing is written to disk. While it runs, the server holds in memory the last list of results (for "export those"; a call that fails clears it, so the results before it are not exported by mistake), up to 2,000 works it has shown (so works ticked on several pages can be exported without asking again), the list of citation style names, and the citing-works lists of the last eight works asked about, for an hour, so paging does not fetch a long list again. All are gone when the server stops.
 
 ### Other services contacted
 

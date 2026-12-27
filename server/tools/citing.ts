@@ -5,7 +5,7 @@ import { CITING_DEFAULT_ROWS, CITING_MAX_ROWS } from "../constants.js";
 import type { CitingItem, CitingNotice, CitingWorksOutput } from "../output-types.js";
 import { citingWorks } from "../services/citing.js";
 import { normalizeDoi } from "../services/dois.js";
-import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
+import { READ_ONLY_ANNOTATIONS, listError, toolResult } from "../services/result.js";
 import { fetchWork } from "../services/store.js";
 import { boundedList, num, sourceLine, workBrief, workEntry } from "../services/works.js";
 import { DoiSchema } from "./schemas.js";
@@ -91,13 +91,13 @@ Note: OpenCitations reads the references deposited openly with Crossref, DataCit
   }, async ({ doi: given, period, sort, rows, offset }) => {
     try {
       const doi = normalizeDoi(given);
-      if (!doi) return toolError(new Error(`"${given}" is not a DOI, e.g. 10.1038/nature14539.`));
+      if (!doi) return listError(new Error(`"${given}" is not a DOI, e.g. 10.1038/nature14539.`));
       const item = await fetchWork(doi);
-      if (!item) return toolError(new Error(`Crossref has no record of the DOI ${doi}. crossref_doi_lookup says whether another agency registered it.`));
+      if (!item) return listError(new Error(`Crossref has no record of the DOI ${doi}. crossref_doi_lookup says whether another agency registered it.`));
       const output = await citingWorks(item, { period, sort, rows, offset });
       return toolResult(citingText(output), output);
     } catch (error) {
-      return toolError(error, `DOI ${given}`);
+      return listError(error, `DOI ${given}`);
     }
   });
 }

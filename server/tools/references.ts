@@ -3,7 +3,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { registerAppTool } from "@modelcontextprotocol/ext-apps/server";
 import type { ReferenceOutput, ReferencesOutput, UpdateLevel } from "../output-types.js";
 import { doiKey, normalizeDoi } from "../services/dois.js";
-import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
+import { READ_ONLY_ANNOTATIONS, listError, toolResult } from "../services/result.js";
 import { fetchWork, remember, worksByDoi } from "../services/store.js";
 import { plainText } from "../services/text.js";
 import { LEVEL_WORDS, updateLine } from "../services/updates.js";
@@ -80,9 +80,9 @@ Returns: each reference with its DOI where known, flagged when the cited work ha
   }, async ({ doi: given, check_status }) => {
     try {
       const doi = normalizeDoi(given);
-      if (!doi) return toolError(new Error(`"${given}" is not a DOI, e.g. 10.1038/nature14539.`));
+      if (!doi) return listError(new Error(`"${given}" is not a DOI, e.g. 10.1038/nature14539.`));
       const item = await fetchWork(doi);
-      if (!item) return toolError(new Error(`Crossref has no record of the DOI ${doi}. crossref_doi_lookup says whether another agency registered it.`));
+      if (!item) return listError(new Error(`Crossref has no record of the DOI ${doi}. crossref_doi_lookup says whether another agency registered it.`));
       const work = toWork(item);
       const references = toReferences(Array.isArray(item.reference) ? item.reference : []);
       const dois = [...new Set(references.map(r => r.doi).filter((d): d is string => Boolean(d)))];
@@ -125,7 +125,7 @@ Returns: each reference with its DOI where known, flagged when the cited work ha
       const body = boundedList(references, { full: referenceEntry, brief: referenceBrief, more: "The view shows every reference." });
       return toolResult(`${head.join("\n")}\n\n${body}`, output);
     } catch (error) {
-      return toolError(error, `DOI ${given}`);
+      return listError(error, `DOI ${given}`);
     }
   });
 }

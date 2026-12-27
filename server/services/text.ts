@@ -20,10 +20,23 @@ export function decodeEntities(text: string): string {
 
 const collapse = (text: string): string => text.replace(/\s+/g, " ").trim();
 
+// Tags that arrive as entities ("&lt;p&gt;"). Known names only, because "a &lt; b" is text.
+const ESCAPED_BREAK = /<\/(?:jats:)?(?:p|div|title|sec)>|<br\s*\/?>/gi;
+const ESCAPED_TAG = /<\/?(?:jats:)?(?:p|div|br|title|sec|i|b|u|em|strong|sub|sup|scp|italic|bold|span)(?:\s[^<>]*=[^<>]*)?\s*\/?>/gi;
+
+/**
+ * Entities decoded, in text whose own tags are gone. Some records encode
+ * their markup and symbols twice, so tags can appear only now ("&lt;p&gt;")
+ * and entities can be left over ("&amp;gt;").
+ */
+function decodeMarkup(text: string, paragraphBreak = " "): string {
+  return decodeEntities(decodeEntities(text).replace(ESCAPED_BREAK, paragraphBreak).replace(ESCAPED_TAG, ""));
+}
+
 /** One line of plain text from a title or name that may carry markup. */
 export function plainText(value: unknown): string {
   if (value === null || value === undefined) return "";
-  return collapse(decodeEntities(String(value).replace(/<[^>]*>/g, "")));
+  return collapse(decodeMarkup(String(value).replace(/<[^>]*>/g, "")));
 }
 
 /** The first entry of one of Crossref's lists of strings (titles come as lists), as plain text. */
@@ -54,7 +67,7 @@ export function abstractText(value: unknown): string {
   // Section headings and paragraphs end a paragraph
   text = text.replace(/<\/(?:jats:)?(?:p|title|sec)>/gi, "\n\n");
   text = text.replace(/<[^>]*>/g, "");
-  return decodeEntities(text)
+  return decodeMarkup(text, "\n\n")
     .split(/\n\s*\n/)
     .map(collapse)
     .filter(Boolean)

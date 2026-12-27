@@ -47,6 +47,9 @@ test("a DOI's link encodes what would break an address, and keeps the slash", ()
 test("markup and entities come out of titles; abstracts keep their paragraphs and lose the heading", () => {
   assert.equal(plainText("The <i>E. coli</i> genome &amp; its <sub>2</sub> parts"), "The E. coli genome & its 2 parts");
   assert.equal(abstractText("<jats:title>Abstract</jats:title><jats:p>First.</jats:p><jats:p>Second &#x2013; more.</jats:p>"), "First.\n\nSecond – more.");
+  // Encoded twice, as some publishers deposit them
+  assert.equal(abstractText("&lt;p&gt;First, p&amp;gt;0.05.&lt;/p&gt;&lt;p&gt;Second.&lt;/p&gt;"), "First, p>0.05.\n\nSecond.");
+  assert.equal(plainText("&lt;i&gt;E. coli&lt;/i&gt; &amp;amp; p &lt; 0.05 or a&lt;b and c&gt;d"), "E. coli & p < 0.05 or a<b and c>d");
   assert.deepEqual(cut("one two three four", 9), { text: "one two…", cut: true });
   assert.deepEqual(cut("short", 9), { text: "short", cut: false });
 });
@@ -199,6 +202,32 @@ test("BibTeX values escape LaTeX, write accents as commands and brace acronyms",
   assert.ok(bib.includes("note = {RETRACTED per Crossref: Retraction, 2023-05-01 (notice 10.1/n; recorded by the publisher)}"));
   assert.ok(!bib.includes("abstract ="));
   assert.ok(bib.includes("@article{Example12021Example,"));
+});
+
+test("names go into exports family name first, suffixes in each format's own place, groups whole", () => {
+  const people = [
+    { family: "van Gogh", given: "Vincent" }, { family: "Jack", given: "Clifford, R.", suffix: "Jr." }, { name: "Health and Safety Group" },
+    { name: "R&D Lab" }, { family: "Ada B. Example" }, { family: "Pooja" }, { given: "Nidhi" }, { family: "HOPE Consortium" }, { sequence: "additional" },
+  ];
+  const item = work(1, { author: people });
+  assert.deepEqual([...toRis([item]).matchAll(/^AU {2}- (.*)$/gm)].map(m => m[1]), [
+    "van Gogh, Vincent", "Jack, Clifford R., Jr.", "Health and Safety Group", "R&D Lab", "Ada B. Example", "Pooja", "Nidhi", "HOPE Consortium",
+  ]);
+  // A person's whole name in the family field is left for BibTeX to split.
+  // Unbraced, "Health and Safety Group" is two authors, and a consortium's last word is its surname
+  assert.ok(toBibtex([item]).includes(
+    "  author = {van Gogh, Vincent and Jack, Jr., Clifford R. and {Health and Safety Group} and {R\\&D Lab} and Ada B. Example and Pooja and Nidhi and {HOPE Consortium}},\n",
+  ));
+  assert.ok(!toBibtex([work(1, { author: [{ sequence: "first" }] })]).includes("author ="), "an author with no name is left out");
+});
+
+test("editors are tagged so a reference manager reads them as editors, not series editors", () => {
+  const editor = [{ family: "Jones", given: "Al" }];
+  const edited = work(1, { type: "edited-book", author: [], editor });
+  assert.match(toRis([edited]), /^TY {2}- EDBOOK\n.*\nAU {2}- Jones, Al\n/, "an edited book's AU is its editor");
+  assert.match(toRis([work(1, { type: "book", editor })]), /^A3 {2}- Jones, Al$/m);
+  assert.match(toRis([work(1, { type: "book-chapter", editor })]), /^A2 {2}- Jones, Al$/m);
+  for (const type of ["edited-book", "book-chapter", "proceedings-article"]) assert.ok(toBibtex([work(1, { type, editor })]).includes("  editor = {Jones, Al},"), type);
 });
 
 test("repeats are removed whatever the DOI's case, keeping the first", () => {
