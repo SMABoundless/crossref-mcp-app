@@ -11,7 +11,7 @@ import { funderProfile, journalProfile, NotFoundError, publisherProfile } from "
 import { relatedWorks } from "../services/related.js";
 import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
 import { searchParams } from "../services/search.js";
-import { fetchWork } from "../services/store.js";
+import { fetchWork, forgetList } from "../services/store.js";
 import { LEVEL_WORDS } from "../services/updates.js";
 import { num, sourceLine } from "../services/works.js";
 import { DoiSchema, searchFields } from "./schemas.js";
@@ -185,6 +185,7 @@ Returns: the profile, with counts and the latest works. The counts cover works t
       lines.push("", `crossref_search with funder ${f.id}${o.award ? ` and award_number ${o.award}` : ""} lists all the works.`);
       return toolResult(lines.join("\n"), o);
     } catch (error) {
+      forgetList(); // the funder's latest works would have become the last list
       return notFound(error);
     }
   });

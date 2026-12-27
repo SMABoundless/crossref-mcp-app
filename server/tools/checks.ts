@@ -11,7 +11,7 @@ import { doiKey, normalizeDoi } from "../services/dois.js";
 import { toBibtex } from "../services/export.js";
 import { bestFit, fitOf, problemsWith, titleFit } from "../services/reference-check.js";
 import { type InputReference, readReferences, significantWords, splitReferences } from "../services/reference-input.js";
-import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
+import { READ_ONLY_ANNOTATIONS, listError, toolResult } from "../services/result.js";
 import { fetchWork, keep, remember, worksByDoi } from "../services/store.js";
 import { LEVEL_WORDS, updateLine } from "../services/updates.js";
 import { boundedList, listWork, num, sourceLine, workBrief, workEntry, type CrossrefItem } from "../services/works.js";
@@ -195,9 +195,9 @@ Returns: each reference with its verdict, the matching work, what it gets wrong,
   }, async ({ references, text }) => {
     try {
       const refs = [...readReferences(references ?? []), ...(text ? splitReferences(text) : [])];
-      if (refs.length === 0) return toolError(new Error("Give the references to check, as references (a list) or text (a reference list, BibTeX or RIS file)."));
+      if (refs.length === 0) return listError(new Error("Give the references to check, as references (a list) or text (a reference list, BibTeX or RIS file)."));
       if (refs.length > CHECK_MAX_REFERENCES) {
-        return toolError(new Error(`That is ${num(refs.length)} references; one call checks up to ${CHECK_MAX_REFERENCES}. Split them into several calls.`));
+        return listError(new Error(`That is ${num(refs.length)} references; one call checks up to ${CHECK_MAX_REFERENCES}. Split them into several calls.`));
       }
       const dois = [...new Set(refs.map(r => r.cited.doi).filter((d): d is string => Boolean(d)))];
       const byDoi = new Map<string, CrossrefItem>();
@@ -242,7 +242,7 @@ Returns: each reference with its verdict, the matching work, what it gets wrong,
       const body = boundedList(checked, { full: r => referenceEntry(r), brief: r => referenceBrief(r), more: "The view shows every reference." });
       return toolResult(`${head.join("\n")}\n\n${body}`, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 
@@ -267,9 +267,9 @@ Returns: each work with any notice against it, most serious first in the reply; 
     try {
       const { valid, invalid } = doisFrom(dois, text);
       if (valid.length === 0) {
-        return toolError(new Error(invalid.length > 0 ? `None of those is a DOI (e.g. 10.1038/nature14539): ${invalid.slice(0, 5).join(", ")}.` : "Give the DOIs to check, as dois (a list) or text containing them."));
+        return listError(new Error(invalid.length > 0 ? `None of those is a DOI (e.g. 10.1038/nature14539): ${invalid.slice(0, 5).join(", ")}.` : "Give the DOIs to check, as dois (a list) or text containing them."));
       }
-      if (valid.length > RETRACTION_CHECK_MAX) return toolError(new Error(`That is ${num(valid.length)} DOIs; one call checks up to ${RETRACTION_CHECK_MAX}.`));
+      if (valid.length > RETRACTION_CHECK_MAX) return listError(new Error(`That is ${num(valid.length)} DOIs; one call checks up to ${RETRACTION_CHECK_MAX}.`));
       const { items, notFound } = await worksByDoi(valid);
       remember(items);
       const works: WorkOutput[] = items.map(listWork);
@@ -308,7 +308,7 @@ Returns: each work with any notice against it, most serious first in the reply; 
         : "";
       return toolResult(`${head.join("\n\n")}${body ? `\n\nWorks with a notice:\n\n${body}` : ""}`, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 }

@@ -1,4 +1,5 @@
 import { errorMessage } from "./client.js";
+import { forgetList } from "./store.js";
 
 interface TextContent {
   type: "text";
@@ -29,3 +30,13 @@ export const READ_ONLY_ANNOTATIONS = {
   idempotentHint: true,
   openWorldHint: true,
 } as const;
+
+/**
+ * An error from a tool that lists works. The last list is forgotten too, so that
+ * "export those" says there is nothing to export instead of giving the results
+ * of the call before.
+ */
+export function listError(error: unknown, subject?: string): ReturnType<typeof toolError> {
+  forgetList();
+  return toolError(error, subject);
+}

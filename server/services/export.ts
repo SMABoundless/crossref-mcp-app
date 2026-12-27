@@ -10,8 +10,9 @@
 // file (RIS N1, BibTeX note), so the warning travels into the reference manager.
 import type { WorkDetailOutput } from "../output-types.js";
 import { doiKey } from "./dois.js";
+import { plainText } from "./text.js";
 import { LEVEL_WORDS, updateLine } from "./updates.js";
-import { surnameFirst, toWorkDetail, type CrossrefItem } from "./works.js";
+import { toWorkDetail, type CrossrefItem } from "./works.js";
 
 const RIS_TYPES: Record<string, string> = {
   "journal-article": "JOUR",
@@ -59,6 +60,66 @@ const BIBTEX_TYPES: Record<string, string> = {
 /** One line of text: RIS is read a line at a time, so line breaks inside a value are removed. */
 const oneLine = (value: string): string => value.replace(/\s*[\r\n]+\s*/g, " ").trim();
 
+// ============================================
+// Names
+// ============================================
+
+/** A person's name in parts, or a whole name as `family` with no given name. */
+interface ExportName {
+  family: string;
+  given: string;
+  suffix: string;
+  /** An organisation or a group, whose name must not be split */
+  group: boolean;
+}
+
+// Words that mark a group. Whole words only: "Studyvin" is a person.
+const GROUP_WORDS = /(?<!\p{L})(?:groups?|consorti(?:um|a)|collaborat(?:ions?|ives?)|investigators|network|committee|council|teams?|task ?force|working party|initiative|alliance|societ(?:y|ies)|association|foundation|federation|organi[sz]ations?|commission|agency|ministry|department|institut(?:e|es|ion)?|universit(?:y|ies)|hospitals?|cent(?:er|re|ers|res)|program(?:me)?|project|registry)(?!\p{L})/iu;
+
+/** The people and groups in an author or editor list, in order. Entries with no name at all are left out. */
+function exportNames(value: unknown): ExportName[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((a): a is CrossrefItem => Boolean(a) && typeof a === "object")
+    .map(a => {
+      const family = oneLine(plainText(a.family));
+      // Commas separate the parts of a name in both formats
+      const given = oneLine(plainText(a.given)).replace(/,/g, "");
+      const suffix = oneLine(plainText(a.suffix));
+      if (family && given) return { family, given, suffix, group: false };
+      // Crossref's own field for organisations
+      const organisation = family ? "" : oneLine(plainText(a.name));
+      if (organisation) return { family: organisation, given: "", suffix: "", group: true };
+      // Some publishers put a person's whole name in the family name field
+      // ("Dunya S. Elik"), and a few put a group's there
+      const whole = [family || given, suffix].filter(Boolean).join(" ");
+      return { family: whole, given: "", suffix: "", group: GROUP_WORDS.test(whole) };
+    })
+    .filter(n => n.family);
+}
+
+/** "Jack, Clifford, Jr.": the order RIS asks for. */
+const risName = (n: ExportName): string => [n.family, n.given, n.suffix].filter(Boolean).join(", ");
+
+/**
+ * "Jack, Jr., Clifford": the order BibTeX asks for, escaped. A group is braced:
+ * BibTeX would otherwise split its name into first and last names, and into
+ * two authors at any "and". A person's whole name is left for BibTeX to split.
+ */
+function bibtexName(n: ExportName): string {
+  if (!n.given) return n.group && /[\s,]/.test(n.family) ? `{${texEscape(n.family)}}` : texEscape(n.family);
+  return [n.family, n.suffix, n.given].filter(Boolean).map(p => (/\sand\s/i.test(p) ? `{${texEscape(p)}}` : texEscape(p))).join(", ");
+}
+
+/**
+ * The RIS tag for a work's editors. It depends on the type: an edited book's AU
+ * is its editor, and in other books A2 is the series editor.
+ */
+function editorTag(type: string, hasAuthors: boolean): string {
+  if (type === "EDBOOK" && !hasAuthors) return "AU";
+  return type === "BOOK" || type === "EDBOOK" ? "A3" : "A2";
+}
+
 /** What a retracted or concerned work's export note says; null for others. */
 export function warningNote(w: WorkDetailOutput): string | null {
   const serious = w.updates.filter(u => u.level === "retracted" || u.level === "concern");
@@ -89,8 +150,9 @@ export function toRis(items: CrossrefItem[], includeAbstracts = true): string {
         if (value && value.trim()) lines.push(`${key}  - ${oneLine(value)}`);
       };
       add("TI", w.subtitle ? `${w.title}: ${w.subtitle}` : w.title);
-      for (const a of w.authors) add("AU", surnameFirst(a));
-      for (const e of w.editors) add("A2", e);
+      const authors = exportNames(item.author);
+      for (const a of authors) add("AU", risName(a));
+      for (const e of exportNames(item.editor)) add(editorTag(tag, authors.length > 0), risName(e));
       if (w.year != null) add("PY", String(w.year));
       if (w.date) {
         const [y, m, d] = w.date.split("-");
@@ -239,13 +301,14 @@ export function toBibtex(items: CrossrefItem[], includeAbstracts = true, taken: 
   return works
     .map((w, i) => {
       const type = BIBTEX_TYPES[w.type] ?? "misc";
+      // "raw" values are written as they are: numbers, addresses, and names already escaped
       const fields: [string, string, "text" | "raw" | "title"][] = [];
       const add = (name: string, value: string | null | undefined, kind: "text" | "raw" | "title" = "text") => {
         if (value && value.trim()) fields.push([name, value.trim(), kind]);
       };
       add("title", w.subtitle ? `${w.title}: ${w.subtitle}` : w.title, "title");
-      add("author", w.authors.map(surnameFirst).join(" and "));
-      if (type === "incollection" || type === "book") add("editor", w.editors.join(" and "));
+      add("author", exportNames(items[i].author).map(bibtexName).join(" and "), "raw");
+      if (["book", "incollection", "inproceedings", "proceedings"].includes(type)) add("editor", exportNames(items[i].editor).map(bibtexName).join(" and "), "raw");
       if (w.year != null) add("year", String(w.year), "raw");
       if (w.date && w.date.length >= 7) add("month", String(Number(w.date.slice(5, 7))), "raw");
       if (type === "article") add("journal", w.container);

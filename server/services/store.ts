@@ -37,6 +37,11 @@ export function remember(items: CrossrefItem[]): void {
   keep(items);
 }
 
+/** Forgets the most recent list, when the call that would have replaced it failed. Works kept by DOI stay. */
+export function forgetList(): void {
+  lastResults = [];
+}
+
 export function lastWorks(): CrossrefItem[] {
   return lastResults;
 }

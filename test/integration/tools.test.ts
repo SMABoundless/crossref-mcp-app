@@ -303,6 +303,33 @@ test("an export with nothing to export says how to get something", async () => {
   });
 });
 
+test("a call that fails leaves nothing to export, not the results before it", async () => {
+  const failing: [string, Record<string, unknown>][] = [
+    ["crossref_search", { query: "refused" }],
+    ["crossref_title_search", { title: "refused" }],
+    ["crossref_author_search", { author: "refused" }],
+    ["crossref_journal_works", { issn: "0028-0836" }],
+    ["crossref_doi_lookup", { doi: "10.1234/refused" }],
+    ["crossref_references", { doi: "10.1234/refused" }],
+    ["crossref_citing_works", { doi: "10.1234/refused" }],
+    ["crossref_check_retractions", { dois: ["10.1234/refused"] }],
+    ["crossref_get_funder", { funder: "100000001" }],
+  ];
+  await run([
+    { name: "found", match: api("/works", { query: "found" }), reply: list([work(1)]) },
+    { name: "refused", match: call => call.url.hostname === "api.crossref.org" && !call.url.search.includes("query=found"), status: 400, reply: { status: "failed", message: [{ message: "Refused" }] } },
+  ], async ({ client }) => {
+    for (const [name, args] of failing) {
+      await client.callTool({ name: "crossref_search", arguments: { query: "found" } });
+      assert.match(textOf(await client.callTool({ name: "crossref_export_ris", arguments: {} })), /RIS export: 1 record/);
+      assert.equal((await client.callTool({ name, arguments: args })).isError, true, name);
+      assert.match(textOf(await client.callTool({ name: "crossref_export_ris", arguments: {} })), /Nothing to export/, name);
+    }
+    // The work shown before can still be exported by name, without asking again
+    assert.match(textOf(await client.callTool({ name: "crossref_export_ris", arguments: { dois: ["10.1234/example.1"] } })), /RIS export: 1 record/);
+  });
+});
+
 test("citations are formatted by doi.org in the style asked for; a DOI it cannot do is reported on its own", async () => {
   await run([
     { name: "apa", match: doiOrg("10.1234/example.1", /style=modern-language-association; locale=en-GB/), reply: "Example1, Ada. “Example Work 1.” <i>Journal of Examples</i>, vol. 12, 2021.", headers: { "content-type": "text/x-bibliography" } },

@@ -7,9 +7,9 @@ import { foreignRecord, registrationAgencies } from "../services/agencies.js";
 import { workDetailText } from "../services/detail.js";
 import { doiKey, normalizeDoi, withoutTrailingPunctuation } from "../services/dois.js";
 import { funderId, normalizeIssn } from "../services/registry.js";
-import { READ_ONLY_ANNOTATIONS, toolError, toolResult } from "../services/result.js";
+import { READ_ONLY_ANNOTATIONS, listError, toolResult } from "../services/result.js";
 import { runSearch, type WorkQuery } from "../services/search.js";
-import { fetchWork, remember } from "../services/store.js";
+import { fetchWork, forgetList, remember } from "../services/store.js";
 import { toWorkDetail } from "../services/works.js";
 import { CountSchema, DoiSchema, OffsetSchema, SortSchema, listFilters, searchFields, type SearchFields } from "./schemas.js";
 
@@ -74,11 +74,11 @@ ${LIST_RETURNS}`,
   }, async args => {
     try {
       const prepared = searchArgs(args);
-      if (prepared.error) return toolError(new Error(prepared.error));
+      if (prepared.error) return listError(new Error(prepared.error));
       const { output, text } = await runSearch({ ...args, ...prepared.query }, "Search");
       return toolResult(text, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 
@@ -108,7 +108,7 @@ ${LIST_RETURNS}`,
       const { output, text } = await runSearch(args, "Title search");
       return toolResult(text, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 
@@ -140,7 +140,7 @@ ${LIST_RETURNS}`,
       const { output, text } = await runSearch(args, `Works by ${args.author}`);
       return toolResult(text, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 
@@ -170,7 +170,7 @@ ${LIST_RETURNS}`,
   }, async ({ issn, ...rest }) => {
     try {
       const n = normalizeIssn(issn);
-      if (!n) return toolError(new Error(`"${issn}" is not an ISSN (it looks like 0028-0836).`));
+      if (!n) return listError(new Error(`"${issn}" is not an ISSN (it looks like 0028-0836).`));
       const q: WorkQuery = { ...rest, issn: n };
       const { output, text } = await runSearch(q, `Works in ISSN ${n}`);
       // The journal's name, from its own works, saves a request
@@ -182,7 +182,7 @@ ${LIST_RETURNS}`,
       }
       return toolResult(journal ? text.replace(`Works in ISSN ${n}`, `Works in ${journal}`) : text, output);
     } catch (error) {
-      return toolError(error);
+      return listError(error);
     }
   });
 
@@ -202,7 +202,7 @@ Returns: the work's full record, or for another agency's DOI its basic record.`,
   }, async ({ doi: given }) => {
     try {
       const asked = normalizeDoi(given);
-      if (!asked) return toolError(new Error(`"${given}" is not a DOI. A DOI starts with 10., then a number, a slash and the rest, e.g. 10.1038/nature14539.`));
+      if (!asked) return listError(new Error(`"${given}" is not a DOI. A DOI starts with 10., then a number, a slash and the rest, e.g. 10.1038/nature14539.`));
       const notices: string[] = [];
       let doi = asked;
       let item = await fetchWork(doi);
@@ -228,11 +228,13 @@ Returns: the work's full record, or for another agency's DOI its basic record.`,
       const agencies = await registrationAgencies([doi]);
       const agency = agencies.get(doi) ?? null;
       if (!agency) {
-        return toolError(new Error(`No agency has registered the DOI ${doi}: not Crossref, DataCite or any other. Check it for typing errors; a DOI copied from a PDF often has a hyphen or a character changed.`));
+        return listError(new Error(`No agency has registered the DOI ${doi}: not Crossref, DataCite or any other. Check it for typing errors; a DOI copied from a PDF often has a hyphen or a character changed.`));
       }
       if (/crossref/i.test(agency)) {
-        return toolError(new Error(`doi.org says Crossref registered ${doi}, but Crossref's API has no record of it. It may be newly registered; try again later.`));
+        return listError(new Error(`doi.org says Crossref registered ${doi}, but Crossref's API has no record of it. It may be newly registered; try again later.`));
       }
+      // This is now the last work looked up, but it can't be exported, and the list before it is not "those"
+      forgetList();
       const record = await foreignRecord(doi);
       const output: DoiLookupOutput = { kind: "elsewhere", asked, doi, agency, record, notices };
       const lines = [...notices, `${doi} is registered with ${agency}, not Crossref, so Crossref holds no record of it.`];
@@ -247,7 +249,7 @@ Returns: the work's full record, or for another agency's DOI its basic record.`,
       if (/datacite/i.test(agency)) lines.push("", "crossref_format_citations can still format a citation for it.");
       return toolResult(lines.join("\n"), output);
     } catch (error) {
-      return toolError(error, `DOI ${given}`);
+      return listError(error, `DOI ${given}`);
     }
   });
 }
