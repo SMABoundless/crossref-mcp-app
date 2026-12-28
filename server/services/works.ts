@@ -106,11 +106,21 @@ export function issnsOf(item: CrossrefItem): string[] {
 export const LIST_AUTHORS = 25;
 
 /**
+ * A work's DOI as Crossref gives it. A DOI is an identifier, not text, so it
+ * is not read through plainText: that took "<391::AID-ASI1>" out of an older
+ * Wiley DOI such as 10.1002/(SICI)1097-4571(199009)41:6<391::AID-ASI1>3.0.CO;2-9
+ * as if it were markup, and what was left did not resolve.
+ */
+export function doiOf(item: CrossrefItem): string {
+  return typeof item.DOI === "string" ? item.DOI.trim() : "";
+}
+
+/**
  * One work as a list shows it. `abstractMax` cuts the abstract (lists) or
  * leaves it whole (null).
  */
 export function toWork(item: CrossrefItem, abstractMax: number | null = null): WorkOutput {
-  const doi = text(item.DOI) ?? "";
+  const doi = doiOf(item);
   const authors = people(item.author);
   const date = publicationDate(item);
   const updates = readUpdates(item["updated-by"]);
