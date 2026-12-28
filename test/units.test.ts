@@ -7,7 +7,7 @@ import { failureDetail, kindOfPool, readLimit, retryWait, throttle } from "../se
 import { styleId, suggestStyles, tidyRuns } from "../server/services/citations.js";
 import { dateString, publicationDate } from "../server/services/dates.js";
 import { doiUrl, normalizeDoi, withoutTrailingPunctuation } from "../server/services/dois.js";
-import { asciiWord, baseKey, bibtexKeys, dedupe, protectCase, texEscape, toBibtex, toRis, warningNote } from "../server/services/export.js";
+import { asciiWord, baseKey, bibtexKeys, dedupe, bibtexVerbatim, protectCase, texEscape, toBibtex, toRis, warningNote } from "../server/services/export.js";
 import { licenceLabel, openLicence, readLicences } from "../server/services/licences.js";
 import { funderId, nameKey, nameRank, normalizeIssn } from "../server/services/registry.js";
 import { pageWindow, searchParams } from "../server/services/search.js";
@@ -347,4 +347,18 @@ test("a brace without its partner cannot break the BibTeX file", () => {
   const bib = toBibtex([work(1, { title: ["Best-evidence {Ministry of Education, 2004) suggests"], abstract: "An abstract with a stray } brace.", "container-title": ["Journal {X"] }), work(2)]);
   assert.ok(bracesBalance(bib), "every brace in the file has its partner");
   assert.ok(bib.includes("title = {Best-evidence \\textbraceleft{}Ministry of Education, 2004) suggests},"));
+});
+
+test("a DOI or an address is written as it stands, except a brace without its partner", () => {
+  // LaTeX packages read these fields as they are, so "_", "%", "#" and "&" must not gain a backslash
+  assert.equal(bibtexVerbatim("10.1007/978-3-030-12345-6_7"), "10.1007/978-3-030-12345-6_7");
+  assert.equal(bibtexVerbatim("https://example.org/a_b?x=1&y=50%25#top"), "https://example.org/a_b?x=1&y=50%25#top");
+  assert.equal(bibtexVerbatim("10.1000/a{b}c"), "10.1000/a{b}c");
+  // BibTeX counts the braces all the same; one with no partner is written the way a web address writes it
+  assert.equal(bibtexVerbatim("10.1000/a{b"), "10.1000/a%7Bb");
+  assert.equal(bibtexVerbatim("10.1000/a}b{c"), "10.1000/a%7Db%7Bc");
+  const bib = toBibtex([work(1, { DOI: "10.1000/a{b_c" }), work(2)]);
+  assert.ok(bracesBalance(bib), "every brace in the file has its partner");
+  assert.ok(bib.includes("  doi = {10.1000/a%7Bb_c},"));
+  assert.ok(bib.includes("  url = {https://doi.org/10.1000/a%7Bb_c},"));
 });
