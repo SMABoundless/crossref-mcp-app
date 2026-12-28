@@ -13,7 +13,7 @@ import { funderId, nameKey, nameRank, normalizeIssn } from "../server/services/r
 import { pageWindow, searchParams } from "../server/services/search.js";
 import { abstractText, citationRuns, cut, plainText, runsText } from "../server/services/text.js";
 import { readUpdates, worstLevel } from "../server/services/updates.js";
-import { boundedList, relationsOf, toWork, toWorkDetail, typeLabel } from "../server/services/works.js";
+import { boundedList, doiOf, relationsOf, toWork, toWorkDetail, typeLabel } from "../server/services/works.js";
 import { referenceText } from "../server/tools/references.js";
 import { YearSchema } from "../server/tools/schemas.js";
 import { retraction, work } from "./helpers/harness.js";
@@ -361,4 +361,22 @@ test("a DOI or an address is written as it stands, except a brace without its pa
   assert.ok(bracesBalance(bib), "every brace in the file has its partner");
   assert.ok(bib.includes("  doi = {10.1000/a%7Bb_c},"));
   assert.ok(bib.includes("  url = {https://doi.org/10.1000/a%7Bb_c},"));
+});
+
+test("a DOI that contains angle brackets is kept whole", () => {
+  // An older Wiley DOI: what stands between < and > is part of the identifier, not markup
+  const sici = "10.1002/(SICI)1097-4571(199009)41:6<391::AID-ASI1>3.0.CO;2-9";
+  assert.equal(doiOf({ DOI: sici }), sici);
+  assert.equal(doiOf({ DOI: `  ${sici}\n` }), sici);
+  assert.equal(doiOf({}), "");
+  assert.equal(doiOf({ DOI: 12 }), "");
+  const listed = toWork(work(1, { DOI: sici, title: ["Indexing by <i>latent</i> semantic analysis"] }));
+  assert.equal(listed.doi, sici);
+  // The link writes the brackets the way a web address does; the title still loses its markup
+  assert.equal(listed.url, "https://doi.org/10.1002/(SICI)1097-4571(199009)41:6%3C391::AID-ASI1%3E3.0.CO;2-9");
+  assert.equal(listed.title, "Indexing by latent semantic analysis");
+  assert.equal(toWorkDetail(work(1, { DOI: sici })).doi, sici);
+  const bib = toBibtex([work(1, { DOI: sici }), work(2)]);
+  assert.ok(bib.includes(`  doi = {${sici}},`));
+  assert.ok(toRis([work(1, { DOI: sici })]).includes(`DO  - ${sici}`));
 });
