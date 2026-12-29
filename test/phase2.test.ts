@@ -177,6 +177,19 @@ test("errors are named field by field", () => {
   assert.deepEqual(problemsWith(LECUN, text).map(p => p.field), ["author", "year"]);
 });
 
+test("a reference that gives no title has no title error, and the fields it does give are still checked", () => {
+  for (const bare of ["10.1038/nature14539", "https://doi.org/10.1038/nature14539", "doi:10.1038/NATURE14539"]) {
+    assert.deepEqual(problemsWith(LECUN, readCitation(bare)), [], bare);
+  }
+  const [bib] = splitReferences("@article{x, author={LeCun, Yann}, journal={Science}, year={2015}, doi={10.1038/nature14539}}");
+  assert.deepEqual(problemsWith(LECUN, bib).map(p => p.field), ["journal"]);
+  const [ris] = splitReferences("TY  - JOUR\nAU  - LeCun, Yann\nPY  - 2016\nDO  - 10.1038/nature14539\nER  - ");
+  assert.deepEqual(problemsWith(LECUN, ris).map(p => p.field), ["year"]);
+  // A title that is given and wrong is still an error
+  const [wrong] = splitReferences("@article{x, author={LeCun, Yann}, title={Shallow learning}, year={2015}, doi={10.1038/nature14539}}");
+  assert.deepEqual(problemsWith(LECUN, wrong).map(p => p.field), ["title"]);
+});
+
 test("journal names agree with their abbreviations; family names with their particles and accents", () => {
   assert.equal(journalAgrees("Proc. Natl. Acad. Sci. U.S.A.", ["Proceedings of the National Academy of Sciences of the United States of America"]), true);
   assert.equal(journalAgrees("J Am Chem Soc", ["Journal of the American Chemical Society"]), true);

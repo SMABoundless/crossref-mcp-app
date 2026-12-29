@@ -249,7 +249,8 @@ export function problemsWith(item: CrossrefItem, ref: InputReference, doiWork?: 
   }
   const titles = recordTitles(item);
   const fit = titleFit(item, ref);
-  if (fit.score < 0.9 && (ref.format !== "text" || ref.cited.title)) {
+  // A bare DOI, or an entry without a title, gives none to be wrong
+  if (c.title && fit.score < 0.9) {
     problems.push({
       field: "title",
       cited: c.title,

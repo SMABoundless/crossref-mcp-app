@@ -100,6 +100,21 @@ test("a reference list is checked: found, found with errors, not found and unver
   });
 });
 
+test("a bare DOI that Crossref has is found, with no errors", async () => {
+  await run([
+    { name: "by DOI", match: api("/works", { filter: /^doi:/ }), reply: list([LECUN, WAKEFIELD]) },
+  ], async ({ client }) => {
+    const r = await client.callTool({
+      name: "crossref_check_references",
+      arguments: { references: ["10.1038/nature14539", "https://doi.org/10.1016/S0140-6736(97)11096-0"] },
+    });
+    const d = r.structuredContent as unknown as CheckReferencesOutput;
+    assert.deepEqual(d.references.map(c => [c.format, c.verdict, c.found_by, c.problems]), [["doi", "found", "doi", []], ["doi", "found", "doi", []]]);
+    assert.equal(d.flagged.retracted, 1, "a retraction is still flagged");
+    assert.doesNotMatch(textOf(r), /title differs/);
+  });
+});
+
 test("check_references refuses nothing to check, and more than 50", async () => {
   await run([], async ({ client }) => {
     const none = await client.callTool({ name: "crossref_check_references", arguments: { text: "   " } });
