@@ -1,7 +1,7 @@
 import type { SortKey } from "./output-types.js";
 
 export const SERVER_NAME = "crossref-mcp-app";
-export const SERVER_VERSION = "0.8.1";
+export const SERVER_VERSION = "0.8.2";
 
 /** Crossref's REST API. No key is needed. */
 export const API_URL = "https://api.crossref.org";
