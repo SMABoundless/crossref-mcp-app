@@ -138,6 +138,21 @@ export function failureDetail(body: string, statusText: string): string {
   return text.length > 300 ? `${text.slice(0, 300)}…` : text;
 }
 
+/** The connection failed before a whole reply arrived; the message is ready to show. */
+export class ConnectionError extends Error {}
+
+/**
+ * Explains a failed connection. Node's own message is only "fetch failed" or,
+ * once a reply has begun, "terminated"; the cause may hold a code such as
+ * ENOTFOUND. A timeout is passed on as it is, since errorMessage explains it.
+ */
+function explain(e: unknown, service: string, replyBegun: boolean): unknown {
+  if (e instanceof Error && e.name === "TimeoutError") return e;
+  if (replyBegun) return new ConnectionError(`The connection to ${service} closed before the whole reply arrived. Try again shortly.`, { cause: e });
+  const code = e instanceof Error ? (e.cause as { code?: unknown } | undefined)?.code : undefined;
+  return new ConnectionError(`Could not reach ${service}${typeof code === "string" ? ` (${code})` : ""}. Check the network connection and try again.`, { cause: e });
+}
+
 export interface Fetched {
   status: number;
   body: string;
@@ -152,19 +167,22 @@ export interface Fetched {
  */
 export async function send(url: URL, kind: RequestKind, headers: Record<string, string> = {}, accept: number[] = []): Promise<Fetched> {
   const toCrossref = url.hostname === new URL(API_URL).hostname;
+  // Citations also come from doi.org and the styles from another site
+  const service = toCrossref ? "Crossref" : url.hostname;
   const all: Record<string, string> = { "User-Agent": userAgent(toCrossref), ...headers };
   const token = plusToken();
   if (token && toCrossref) all["Crossref-Plus-API-Token"] = `Bearer ${token}`;
   for (let attempt = 0; ; attempt++) {
     await takeTurn(kind);
-    const resp = await fetch(url, { headers: all, redirect: "follow", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    const resp = await fetch(url, { headers: all, redirect: "follow", signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+      .catch((e: unknown) => { throw explain(e, service, false); });
     learn(resp.headers, kind);
     if (RETRY_STATUS.has(resp.status) && attempt < throttle.retries) {
       await resp.body?.cancel();
       await sleep(retryWait(attempt, resp.headers.get("retry-after")));
       continue;
     }
-    const body = await resp.text();
+    const body = await resp.text().catch((e: unknown) => { throw explain(e, service, true); });
     if (!resp.ok && !accept.includes(resp.status)) throw new CrossrefError(resp.status, failureDetail(body, resp.statusText));
     return { status: resp.status, body, url: resp.url || url.toString(), contentType: resp.headers.get("content-type") ?? "" };
   }
@@ -213,6 +231,7 @@ export function errorMessage(e: unknown, what?: string): string {
     if (e.status >= 500) return `Crossref is not answering at the moment (HTTP ${e.status}). Try again shortly.`;
     return `Crossref API error (HTTP ${e.status}): ${e.detail}`;
   }
+  if (e instanceof ConnectionError) return e.message;
   if (e instanceof Error && e.name === "TimeoutError") {
     return `Crossref did not answer within ${REQUEST_TIMEOUT_MS / 1000} seconds. Try again shortly.`;
   }
